@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.0"
+APP_VERSION = "2.7.0.1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -4264,6 +4264,129 @@ def _mmr_empty():
             "seasonWins": None, "seasonGames": None}
 
 
+# ---- Immortal-Stufen und Radiant (Hotfix 2.7.0.1) ----
+# Vor Episode 5 (Ascendant eingefuehrt) endete die Leiter bei 24 = Radiant, 21-23 = Immortal 1-3.
+# Der Dienst nahm diese Tiers fuer den Peak bisher unveraendert -> ein alter Radiant stand als
+# Immortal 1, ein alter Immortal 3 als Ascendant 3 (vry.exe rechnete schon +3, siehe src/rank.py).
+# Act-IDs und die dazugehoerigen Competitive-Season-IDs (die MMR-Antwort schluesselt teils so).
+BEFORE_ASCENDANT = frozenset((
+    "0df5adb9-4dcb-6899-1306-3e9860661dd3", "3f61c772-4560-cd3f-5d3f-a7ab5abda6b3",
+    "0530b9c4-4980-f2ee-df5d-09864cd00542", "46ea6166-4573-1128-9cea-60a15640059b",
+    "fcf2c8f4-4324-e50b-2e23-718e4a3ab046", "97b6e739-44cc-ffa7-49ad-398ba502ceb0",
+    "ab57ef51-4e59-da91-cc8d-51a5a2b9b8ff", "52e9749a-429b-7060-99fe-4595426a0cf7",
+    "71c81c67-4fae-ceb1-844c-aab2bb8710fa", "2a27e5d2-4d30-c9e2-b15a-93b8909a442c",
+    "4cb622e1-4244-6da3-7276-8daaf1c01be2", "a16955a5-4ad0-f761-5e9e-389df1c892fb",
+    "97b39124-46ce-8b55-8fd1-7cbf7ffe173f", "573f53ac-41a5-3a7d-d9ce-d6a6298e5704",
+    "d929bc38-4ab6-7da4-94f0-ee84f8ac141e", "3e47230a-463c-a301-eb7d-67bb60357d4f",
+    "808202d6-4f2b-a8ff-1feb-b3a0590ad79f",
+    "8d9e3688-470b-c0e0-5b20-ca964d907adb", "6b0f1bc6-4555-2405-9034-c9af64cf1cb1",
+    "2b6cbaf0-4b27-7d4f-df4d-1e9f1de4ef96", "9096999b-4caf-9866-cb85-8abb67601a96",
+    "994b74c7-454e-ee0a-a3cd-65bff58acf56", "2921a623-4b9b-15ef-5ee4-6db1d30e107a",
+    "9cc8f09c-4644-844d-2829-c5b7766d3f41", "3c0c59e8-406c-7af1-78e3-36bd58ce8d3d",
+    "49e26cb8-4937-c379-c402-988dbc1f8cff", "7125330f-4552-ee82-4d1d-3bb4324778e4",
+    "f8d6dfa1-4585-733f-7fc4-d3a4a477398a", "66f974b9-43d7-fbaf-9e76-64bc56feecc1",
+    "97ad1b77-4aa5-e0dc-ad38-fbb660b3ed31", "7c5b1011-41e1-0581-932d-93838c65e7f7",
+    "fd37f707-4fb5-60c8-54de-ebb8f0f36bec", "b52750ee-4c9f-5b6e-e0bb-ea891e82f2f0",
+    "1f0adf91-4422-9263-6ff3-ca9874dbf3ff",
+))
+
+# Immortal 1-3 haengen am RR (Nutzer 2026-11-29: "ab 100rr ist immo2 und ab 200rr ist immo 3"),
+# Radiant an der Top-500-Grenze der Region. Riots Tier in der MMR-Antwort ist der Stand nach dem
+# letzten Match und kann danebenliegen. Die echten Grenzen liefert die Bestenliste (tierDetails,
+# Riot aendert sie je Region/Act); ohne sie gelten diese Werte, Radiant dann nur, wenn Riot 27 meldet.
+IMMO_RR_FALLBACK = {25: 100, 26: 200}
+IMMO_TTL = 1800
+IMMO_FAIL_TTL = 600
+_immo = {"key": None, "ts": 0.0, "thr": None}
+_immo_lock = threading.Lock()
+
+
+def _old_tier(sid, tier):
+    """Tier eines Acts vor Episode 5 in die heutige Leiter umrechnen (21-24 -> 24-27)."""
+    tier = int(tier or 0)
+    return tier + 3 if sid in BEFORE_ASCENDANT and tier > 20 else tier
+
+
+def _immo_parse(j):
+    """tierDetails der Bestenliste -> {24: 0, 25: 100, 26: 200, 27: 4xx} (nur gueltige Zahlen)."""
+    out = {}
+    det = (j or {}).get("tierDetails") if isinstance(j, dict) else None
+    for k, v in (det or {}).items():
+        try:
+            tier, thr = int(k), (v or {}).get("rankedRatingThreshold")
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if 24 <= tier <= 27 and isinstance(thr, (int, float)) and thr >= 0:
+            out[tier] = int(thr)
+    if 27 not in out and isinstance((j or {}).get("topTierRRThreshold"), (int, float)):
+        out[27] = int(j["topTierRRThreshold"])
+    return out or None
+
+
+def _immo_thresholds(season_id):
+    """RR-Grenzen der Immortal-Stufen/Radiant im aktuellen Act und in der eigenen Region.
+    Eine Anfrage je IMMO_TTL (nur wenn ueberhaupt ein Immortal+ auftaucht), ueber die pd-Bremse."""
+    if not season_id:
+        return None
+    try:
+        auth = get_auth()
+    except Exception:
+        return None
+    region = str(auth.get("pod") or auth.get("shard") or "").split("-")[0]
+    if not region:
+        return None
+    key = (region, season_id)
+    with _immo_lock:
+        now = time.time()
+        if _immo["key"] == key and now - _immo["ts"] < (IMMO_TTL if _immo["thr"] else IMMO_FAIL_TTL):
+            return _immo["thr"]
+        _immo.update(key=key, ts=now, thr=None)      # auch bei Fehlschlag nicht dauernd fragen
+    thr = None
+    try:
+        status, j = riot_get("pd", "/mmr/v1/leaderboards/affinity/%s/queue/competitive/season/%s"
+                                   "?startIndex=0&size=1" % (region, season_id))
+        if status == 200:
+            thr = _immo_parse(j)
+    except Exception:
+        thr = None
+    with _immo_lock:
+        if _immo["key"] == key:
+            _immo["thr"] = thr
+    return thr
+
+
+def _immo_cached():
+    """Zuletzt geholte Grenzen fuer vry.exe (/api/mmr-raw) - ohne neue Anfrage."""
+    with _immo_lock:
+        key, thr = _immo["key"], _immo["thr"]
+    if not key or not thr:
+        return None
+    return {"season": key[1], "thr": {str(k): v for k, v in thr.items()}}
+
+
+def _immo_tier(tier, rr, thr=None):
+    """Riots Tier eines Immortal+-Spielers anhand des RR korrigieren. Unter Immortal unveraendert."""
+    try:
+        tier = int(tier or 0)
+    except (TypeError, ValueError):
+        return tier
+    if tier < 24 or not isinstance(rr, (int, float)):
+        return tier
+    limits = dict(IMMO_RR_FALLBACK)
+    if thr:
+        limits.update({t: v for t, v in thr.items() if t in (25, 26, 27)})
+    if limits.get(27):
+        if rr >= limits[27]:
+            return 27
+    elif tier >= 27:
+        return 27                    # keine Radiant-Grenze bekannt: Riot glauben
+    if rr >= limits.get(26, 200):
+        return 26
+    if rr >= limits.get(25, 100):
+        return 25
+    return 24
+
+
 def mmr_summary(puuid):
     """Aktueller Rang + RR + hoechster je erreichter Rang + Saison-Bilanz eines Spielers."""
     _snapshot_wait()
@@ -4325,10 +4448,14 @@ def _mmr_fetch(puuid, need_raw=False):
         if ranked:
             out["rank"], out["rr"] = ranked
             out["rankCarried"] = not act_rank(cur)
+            if (out["rank"] or 0) >= 24:
+                # Immortal-Stufe aus dem RR, Grenzen der Bestenliste nur fuer den laufenden Act
+                thr = None if out["rankCarried"] else _immo_thresholds(cur)
+                out["rank"] = _immo_tier(out["rank"], out["rr"], thr)
         elif last.get("TierAfterUpdate") is not None and (
                 not cur or last.get("SeasonID") in (cur, prev)):
             # Seasons nicht ladbar oder anders verschluesselt: wie bisher
-            out["rank"] = last.get("TierAfterUpdate")
+            out["rank"] = _immo_tier(last.get("TierAfterUpdate"), last.get("RankedRatingAfterUpdate"))
             out["rr"] = last.get("RankedRatingAfterUpdate")
         best_tier, best_season = 0, None
         for sid, info in seasons.items():
@@ -4336,10 +4463,14 @@ def _mmr_fetch(puuid, need_raw=False):
                 continue
             # WinsByTier verrät den höchsten Tier DER Act — CompetitiveTier
             # allein ist nur der Stand am Act-Ende und liegt oft darunter.
-            tiers = [int(t) for t in (info.get("WinsByTier") or {}) if str(t).isdigit()]
-            tier = max(tiers + [info.get("CompetitiveTier") or 0])
+            # Acts vor Episode 5 in die heutige Leiter umrechnen (alter Radiant = 24 -> 27).
+            tiers = [_old_tier(sid, t) for t in (info.get("WinsByTier") or {}) if str(t).isdigit()]
+            tier = max(tiers + [_old_tier(sid, info.get("CompetitiveTier") or 0)])
             if tier > best_tier:
                 best_tier, best_season = tier, sid
+        # Peak nie unter dem aktuellen (korrigierten) Rang
+        if isinstance(out.get("rank"), int) and out["rank"] > best_tier:
+            best_tier, best_season = out["rank"], (prev if out.get("rankCarried") else cur)
         if best_tier:
             out["peakRank"] = best_tier
             out["peakRankAct"] = _act_label(best_season)
@@ -14837,7 +14968,8 @@ class Handler(BaseHTTPRequestHandler):
                 if raw is not None and _game.get("matchId") and _mmr_raw_seen["match"] != _game["matchId"]:
                     _mmr_raw_seen["match"] = _game["matchId"]
                     record_feature("rank_shared")        # je Match einmal - zeigt im Dashboard, ob es greift
-                self._json({"ok": raw is not None, "data": raw})
+                # immo: RR-Grenzen der Immortal-Stufen/Radiant im laufenden Act (seit 2.7.0.1)
+                self._json({"ok": raw is not None, "data": raw, "immo": _immo_cached()})
 
         elif path == "/api/player":
             puuid = q.get("puuid", [""])[0]

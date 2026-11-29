@@ -20,6 +20,36 @@ class _ServiceResponse:
         return self._data
 
 
+# Immortal 1-3 haengen am RR (ab 100 Immortal 2, ab 200 Immortal 3), Radiant an der Top-500-Grenze
+# der Region. Riots Tier in der MMR-Antwort ist der Stand nach dem letzten Match und kann
+# danebenliegen (Hotfix 2.7.0.1). Echte Grenzen kommen vom Dienst (Bestenliste, "immo" in
+# /api/mmr-raw); ohne sie gelten diese Werte, Radiant dann nur, wenn Riot 27 meldet.
+# Gleiche Logik wie _immo_tier in vry_log_server.py - beide Stellen gleich halten.
+IMMO_RR_FALLBACK = {25: 100, 26: 200}
+
+
+def immo_tier(tier, rr, thr=None):
+    try:
+        tier = int(tier or 0)
+    except (TypeError, ValueError):
+        return tier
+    if tier < 24 or not isinstance(rr, (int, float)):
+        return tier
+    limits = dict(IMMO_RR_FALLBACK)
+    if thr:
+        limits.update({t: v for t, v in thr.items() if t in (25, 26, 27)})
+    if limits.get(27):
+        if rr >= limits[27]:
+            return 27
+    elif tier >= 27:
+        return 27
+    if rr >= limits.get(26, 200):
+        return 26
+    if rr >= limits.get(25, 100):
+        return 25
+    return 24
+
+
 class Rank:
     def __init__(self, Requests, log, content, ranks_before):
         self.Requests = Requests
@@ -27,6 +57,7 @@ class Rank:
         self.ranks_before = ranks_before
         self.content = content
         self.requestMap = {}
+        self.immo = None          # {"season": Act-ID, "thr": {25: .., 26: .., 27: ..}} vom Dienst
 
     def get_request(self, puuid):
         if puuid in self.requestMap:
@@ -61,7 +92,18 @@ class Rank:
         if not isinstance(j, dict) or not j.get("ok") or not isinstance(j.get("data"), dict):
             return None
         self.log(f"fetch: url: 'service', endpoint: /mmr/v1/players/{puuid}, method: get, response code: 200")
+        immo = j.get("immo")
+        if isinstance(immo, dict) and isinstance(immo.get("thr"), dict):
+            try:
+                self.immo = {"season": immo.get("season"),
+                             "thr": {int(k): int(v) for k, v in immo["thr"].items()}}
+            except (TypeError, ValueError):
+                pass
         return _ServiceResponse(j["data"])
+
+    def _immo_thr(self, seasonID):
+        immo = self.immo
+        return immo["thr"] if immo and immo.get("season") == seasonID else None
 
     def invalidate_cached_responses(self):
         self.requestMap = {}
@@ -93,8 +135,8 @@ class Rank:
                             # r["QueueSkills"]["competitive"]["SeasonalInfoBySeasonID"][seasonID]["RankedRating"],
                             # r["QueueSkills"]["competitive"]["SeasonalInfoBySeasonID"][seasonID]["LeaderboardRank"]]
 
-                    final["rank"] = rankTIER
                     final["rr"] = r["QueueSkills"]["competitive"]["SeasonalInfoBySeasonID"][seasonID]["RankedRating"]
+                    final["rank"] = immo_tier(rankTIER, final["rr"], self._immo_thr(seasonID))
                     final["leaderboard"] = r["QueueSkills"]["competitive"]["SeasonalInfoBySeasonID"][seasonID]["LeaderboardRank"]
                 elif int(rankTIER) not in (0, 1, 2):
                     final["rank"] = rankTIER
@@ -139,16 +181,21 @@ class Rank:
                 seasons = r["QueueSkills"]["competitive"].get("SeasonalInfoBySeasonID")
             except (KeyError, TypeError):
                 seasons = None
-            if seasons is not None:
-                for season in seasons:
-                    if seasons[season]["WinsByTier"] is not None:
-                        for winByTier in seasons[season]["WinsByTier"]:
-                            if season in self.ranks_before:
-                                if int(winByTier) > 20:
-                                    winByTier = int(winByTier) + 3
-                            if int(winByTier) > max_rank:
-                                max_rank = int(winByTier)
-                                max_rank_season = season
+            if isinstance(seasons, dict):
+                for season, info in seasons.items():
+                    if not isinstance(info, dict):
+                        continue
+                    # WinsByTier und Act-Endstand (CompetitiveTier) - Acts vor Episode 5 in die
+                    # heutige Leiter umrechnen (alter Radiant 24 -> 27)
+                    tiers = [t for t in (info.get("WinsByTier") or {}) if str(t).isdigit()]
+                    tiers.append(info.get("CompetitiveTier") or 0)
+                    for winByTier in tiers:
+                        winByTier = int(winByTier)
+                        if season in self.ranks_before and winByTier > 20:
+                            winByTier += 3
+                        if winByTier > max_rank:
+                            max_rank = winByTier
+                            max_rank_season = season
         final["peakrank"] = max_rank
         wr = "N/A"
         if r is not None:
