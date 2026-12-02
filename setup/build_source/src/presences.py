@@ -3,6 +3,42 @@ import json
 import time
 
 
+# Riot baut die private VALORANT-Presence immer wieder um: flach (queueId,
+# partyId ... oben), verschachtelt (matchPresenceData/partyPresenceData/...),
+# oder gemischt. Mit dem Update vom 2026-12-02 fehlte "provisioningFlow" oben
+# -> KeyError in main.py, vry.exe lud nichts mehr. flatten_presence() laesst die
+# Unterobjekte stehen und kopiert zusaetzlich jedes einfache Feld aus ihnen nach
+# oben (oben vorhandene, nicht leere Werte gewinnen). So lesen alle Stellen in
+# beiden Formen dasselbe, egal wie Riot die Bloecke gerade benennt.
+def flatten_presence(d):
+    if not isinstance(d, dict):
+        return d
+    out = dict(d)
+    for v in d.values():
+        if not isinstance(v, dict):
+            continue
+        for kk, vv in v.items():
+            if isinstance(vv, (dict, list)):
+                continue
+            if kk not in out or (out[kk] in (None, "") and vv not in (None, "")):
+                out[kk] = vv
+    return out
+
+
+def presence_shape(d, depth=0):
+    """Nur Schluesselnamen (keine Werte) - fuer das Log, wenn die Form neu ist."""
+    if not isinstance(d, dict) or depth > 2:
+        return ""
+    parts = []
+    for k, v in d.items():
+        sub = presence_shape(v, depth + 1) if isinstance(v, dict) else ""
+        parts.append(f"{k}{{{sub}}}" if sub else str(k))
+    return ",".join(parts)
+
+
+_EXPECTED_TOP = ("isValid", "queueId", "provisioningFlow")
+
+
 # ============================ Patch-Hinweis ============================
 # Originalquelle von vRY 2.94 (src/presences.py) mit einem Fallback fuer den
 # Fall, dass die *eigene* Chat-Presence fehlt oder leer ist.
@@ -33,6 +69,7 @@ class Presences:
         self._party_cache = {"ts": 0.0, "data": None, "ttl": 0.0}
         self._party_seen = False
         self._state_cache = {"ts": 0.0, "data": None}
+        self._shape_logged = False
 
     def get_presence(self):
         presences = self.Requests.fetch(url_type="local", endpoint="/chat/v4/presences", method="get")
@@ -43,23 +80,35 @@ class Presences:
     def get_game_state(self, presences):
         private_presence = self.get_private_presence(presences)
         if private_presence:
-            # Temp fix: Riot is swapping between nested and flat API structures.
-            # Check for nested structure.
-            if "matchPresenceData" in private_presence:
-                return private_presence["matchPresenceData"]["sessionLoopState"]
-            # Check for flattened structure.
-            elif "sessionLoopState" in private_presence:
-                return private_presence["sessionLoopState"]
-            else:
-                # No known structure found, log and fail
-                self.log("ERROR: Unknown presence API structure in 'get_game_state'.")
-                return private_presence["matchPresenceData"]["sessionLoopState"]
+            # Riot wechselt zwischen verschachtelter und flacher Struktur;
+            # get_private_presence liefert schon abgeflacht.
+            st = ((private_presence.get("matchPresenceData") or {}).get("sessionLoopState")
+                  or private_presence.get("sessionLoopState"))
+            if st in ("MENUS", "PREGAME", "INGAME"):
+                return st
+            # Zustand nicht in der Presence -> Spiel-API (wie ohne Chat-Presence)
+            if not getattr(self, "_state_warned", False):
+                self._state_warned = True
+                self.log("Presence ohne sessionLoopState - Spielzustand ueber die Spiel-API")
+            return self.get_api_game_state()
         return None
 
     def get_private_presence(self, presences):
         entry = self.get_own_presence_entry(presences)
         if entry is not None:
-            return json.loads(base64.b64decode(entry['private']))
+            try:
+                raw = json.loads(base64.b64decode(entry['private']))
+            except Exception as e:
+                self.log(f"Eigene Presence nicht lesbar ({e}) - Spiel-API statt Chat")
+                return self._private_presence_from_api()
+            if not isinstance(raw, dict):
+                return self._private_presence_from_api()
+            if not self._shape_logged and any(k not in raw for k in _EXPECTED_TOP):
+                self._shape_logged = True
+                self.log(f"Neue Presence-Form (nur Schluessel): {presence_shape(raw)}")
+            flat = flatten_presence(raw)
+            flat.setdefault("isValid", True)   # eigener Eintrag ist gueltig, auch wenn Riot das Feld streicht
+            return flat
         # Kein brauchbarer eigener Eintrag -> Fallback ueber die Spiel-API
         return self._private_presence_from_api()
 
@@ -259,8 +308,15 @@ class Presences:
 
     def decode_presence(self, private):
         if "{" not in str(private) and private is not None and str(private) != "":
-            decoded_party_presence = json.loads(base64.b64decode(str(private)).decode("utf-8"))
-            if isinstance(decoded_party_presence, dict) and decoded_party_presence.get('isValid'):
+            try:
+                decoded_party_presence = flatten_presence(
+                    json.loads(base64.b64decode(str(private)).decode("utf-8")))
+            except Exception:
+                decoded_party_presence = None
+            if isinstance(decoded_party_presence, dict) and (
+                    decoded_party_presence.get('isValid')
+                    or ('isValid' not in decoded_party_presence and decoded_party_presence.get('partyId'))):
+                decoded_party_presence['isValid'] = True
                 return decoded_party_presence
         return {
             "isValid": False,

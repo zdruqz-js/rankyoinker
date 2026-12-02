@@ -8,7 +8,7 @@ import json
 import asyncio
 from colr import color
 
-from src.presences import Presences
+from src.presences import Presences, flatten_presence, presence_shape
 
 
 # ============================ Patch-Hinweis ============================
@@ -253,20 +253,18 @@ class Ws:
                     return None
 
                 try:
-                    private_data = json.loads(base64.b64decode(presence['private']))
+                    private_data = flatten_presence(json.loads(base64.b64decode(presence['private'])))
+                    if not isinstance(private_data, dict):
+                        raise TypeError("presence is not an object")
+                    private_data.setdefault("isValid", True)
+                    # Riot wechselt zwischen verschachtelter und flacher Struktur (abgeflacht)
+                    state = ((private_data.get("matchPresenceData") or {}).get("sessionLoopState")
+                             or private_data.get("sessionLoopState"))
+                    if state is None and not getattr(self, "_shape_logged", False):
+                        self._shape_logged = True
+                        self.log(f"Presence ohne sessionLoopState (nur Schluessel): {presence_shape(private_data)}")
 
-                    # Temp fix: Riot is swapping between nested and flat API structures.
-                    state = None
-                    if "matchPresenceData" in private_data: # Check for nested structure
-                        state = private_data.get("matchPresenceData", {}).get("sessionLoopState")
-                    elif "sessionLoopState" in private_data: # Check for flattened structure
-                        state = private_data.get("sessionLoopState")
-                    else:
-                        # No known structure found, log and fail
-                        self.log(f"ERROR: Unknown presence API structure in 'websocket.handle': {private_data}")
-                        state = private_data["matchPresenceData"]["sessionLoopState"]
-
-                except (json.JSONDecodeError, KeyError, TypeError) as e:
+                except (ValueError, KeyError, TypeError) as e:   # auch base64-Fehler
                     self.log(f"Failed to decode private presence data: {e}")
                     state = None
 

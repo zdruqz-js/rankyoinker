@@ -11,19 +11,9 @@ class Menu:
                 decodedPresence = self.presences.decode_presence(presence["private"])
                 if decodedPresence["isValid"]:
                     
-                    # Temp fix: Riot is swapping between nested and flat API structures.
-                    party_size = 0
-                    party_id = ""
-                    if "partyPresenceData" in decodedPresence: # Check for nested structure
-                        party_size = decodedPresence["partyPresenceData"]["partySize"]
-                        party_id = decodedPresence["partyPresenceData"]["partyId"]
-                    elif "partySize" in decodedPresence: # Check for flattened structure
-                        party_size = decodedPresence["partySize"]
-                        party_id = decodedPresence["partyId"]
-                    else:
-                        # No known structure found, log and fail
-                        self.log("ERROR: Unknown presence API structure in 'get_party_json'.")
-                        party_id = decodedPresence["partyPresenceData"]["partyId"]
+                    # decode_presence liefert abgeflacht (flach/verschachtelt egal)
+                    party_size = decodedPresence.get("partySize") or 0
+                    party_id = decodedPresence.get("partyId") or ""
 
                     if party_size > 1:
                         try:
@@ -51,19 +41,9 @@ class Menu:
                 decodedPresence = self.presences.decode_presence(presence["private"])
                 if decodedPresence["isValid"]:
                     
-                    # Temp fix: Riot is swapping between nested and flat API structures.
-                    account_level = 0
-                    if "partyPresenceData" in decodedPresence: # Check for nested structure
-                        party_id = decodedPresence["partyPresenceData"]["partyId"]
-                        account_level = decodedPresence["playerPresenceData"]["accountLevel"]
-                    elif "partyId" in decodedPresence: # Check for flattened structure
-                        party_id = decodedPresence["partyId"]
-                        account_level = decodedPresence["accountLevel"]
-                    else:
-                        # No known structure found, log and fail
-                        self.log("ERROR: Unknown presence API structure in 'get_party_members' (self).")
-                        party_id = decodedPresence["partyPresenceData"]["partyId"]
-                        
+                    party_id = decodedPresence.get("partyId") or ""
+                    account_level = decodedPresence.get("accountLevel") or 0
+
                     res.append({"Subject": presence["puuid"], "PlayerIdentity": {"AccountLevel": account_level}})
         
         # Find other party members
@@ -74,21 +54,10 @@ class Menu:
             decodedPresence = self.presences.decode_presence(presence["private"])
             if decodedPresence["isValid"]:
                 
-                # Temp fix: Riot is swapping between nested and flat API structures.
-                current_party_id = ""
-                account_level = 0
-                if "partyPresenceData" in decodedPresence: # Check for nested structure
-                    current_party_id = decodedPresence["partyPresenceData"]["partyId"]
-                    account_level = decodedPresence["playerPresenceData"]["accountLevel"]
-                elif "partyId" in decodedPresence: # Check for flattened structure
-                    current_party_id = decodedPresence["partyId"]
-                    account_level = decodedPresence["accountLevel"]
-                else:
-                    # No known structure found, log and fail
-                    self.log("ERROR: Unknown presence API structure in 'get_party_members'.")
-                    current_party_id = decodedPresence["partyPresenceData"]["partyId"]
+                current_party_id = decodedPresence.get("partyId") or ""
+                account_level = decodedPresence.get("accountLevel") or 0
 
-                if current_party_id == party_id:
+                if party_id and current_party_id == party_id:
                     res.append({"Subject": presence["puuid"], "PlayerIdentity": {"AccountLevel": account_level}})
                     
         self.log(f"retrieved party members: {res}")

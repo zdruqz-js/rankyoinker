@@ -507,7 +507,7 @@ class Rpc:
         else:
             # No known structure found, log and fail
             self.log("ERROR: Unknown presence API structure in 'rpc._build_payload'.")
-            session_state = presence["matchPresenceData"]["sessionLoopState"]
+            return None
 
 
         if not session_state:

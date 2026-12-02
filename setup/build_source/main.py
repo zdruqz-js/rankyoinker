@@ -467,24 +467,20 @@ try:
             presence = presences.get_presence()
             priv_presence = presences.get_private_presence(presence)
             
-            # Temp fix: Riot is swapping between nested and flat API structures.
-            party_state = ""
-            if "partyPresenceData" in priv_presence: # Check for nested structure
-                party_state = priv_presence["partyPresenceData"]["partyState"]
-            elif "partyState" in priv_presence: # Check for flattened structure
-                party_state = priv_presence["partyState"]
-            else:
-                # No known structure found, log and fail
-                log("ERROR: Unknown presence API structure in 'main'.")
-                party_state = priv_presence["partyPresenceData"]["partyState"]
-            
+            # Riot wechselt die Form der Presence (flach/verschachtelt); get_private_presence
+            # liefert sie abgeflacht. Nie hart indizieren: seit dem VALORANT-Update vom
+            # 2026-12-02 fehlte "provisioningFlow" oben -> KeyError, vry.exe lud nichts mehr.
+            if not isinstance(priv_presence, dict):
+                priv_presence = {}
+            party_state = ((priv_presence.get("partyPresenceData") or {}).get("partyState")
+                           or priv_presence.get("partyState") or "")
             if (
-                priv_presence["provisioningFlow"] == "CustomGame"
+                priv_presence.get("provisioningFlow") == "CustomGame"
                 or party_state == "CUSTOM_GAME_SETUP"
             ):
                 gamemode = "Custom Game"
             else:
-                gamemode = gamemodes.get(priv_presence["queueId"])
+                gamemode = gamemodes.get(priv_presence.get("queueId"))
 
             heartbeat_data = {
                 "time": int(time.time()),
