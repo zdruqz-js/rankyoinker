@@ -775,7 +775,8 @@ def layout_lol(m, ctx, model):
                 inner.add("glow", sx - 8, y - 8, LOL_IC + 16, LOL_IC + 16, COL["win"], 90)
                 inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["win"], 255, 2.0)
             elif sp.get("hover"):
-                inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["accent2"], 220, 1.5)
+                inner.add("fill", sx, y, LOL_IC, LOL_IC, 8, COL["white"], 40)
+                inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["accent2"], 255, 2.0)
             else:
                 inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["white"], 26, 1.0)
             if sp.get("click"):
@@ -1971,6 +1972,9 @@ class App:
         wc.lpszClassName = self.class_name
         u.RegisterClassW(ctypes.byref(wc))
         self.hand = u.LoadCursorW(None, ctypes.c_void_p(32649))      # IDC_HAND
+        # CreateWindowExW schickt schon Nachrichten an _wndproc - bis 2.7.1 fehlten dort self.main/self.errors
+        # (AttributeError je Nachricht, "Exception ignored" im CI-Log), jetzt gehen sie an DefWindowProcW
+        self.errors, self.main, self.wins = 0, None, {}
         self.wins = {"pregame": OverlayWindow(self, "pregame", True),
                      "board": OverlayWindow(self, "board", True),
                      "card": OverlayWindow(self, "card", False),
@@ -2335,7 +2339,8 @@ class App:
                 self.last_tick = now
                 self.refresh(dt)
                 return 0
-            if hwnd == self.wins["lol"].hwnd:
+            lw = self.wins.get("lol")
+            if lw is not None and hwnd == lw.hwnd:
                 lui = self.lui
                 if msg == 0x0200:                   # WM_MOUSEMOVE
                     h = self._lol_hit(lparam)
