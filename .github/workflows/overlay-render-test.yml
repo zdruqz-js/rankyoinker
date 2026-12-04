@@ -56,6 +56,13 @@ jobs:
           foreach ($k in $spells.Keys) {
             Invoke-WebRequest -UserAgent $ua "$sp/$($spells[$k])" -OutFile "$d/sp-$k.png"
           }
+          # Ultimates (2.7.2-dev3)
+          $ca = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/characters"
+          $ults = @{ ahri = "ahri/hud/icons2d/icons_ahri_r.png"; darius = "darius/hud/icons2d/darius_icon_sudden_death.png"
+                     thresh = "thresh/hud/icons2d/thresh_r.png" }
+          foreach ($k in $ults.Keys) {
+            Invoke-WebRequest -UserAgent $ua "$ca/$($ults[$k])" -OutFile "$d/ult-$k.png"
+          }
 
       - name: Panels als PNG zeichnen
         shell: pwsh

@@ -182,6 +182,8 @@ Source: "..\game_overlay.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion
 ; Logo fuer das Spiel-Overlay (Kopfzeile der Fenster)
 Source: "..\assets\logo-mark.png"; DestDir: "{app}\assets"; Flags: ignoreversion
+; Sounds der League-Spell-Timer (2.7.2-dev3, erzeugt mit setup\make_lol_sounds.py)
+Source: "..\assets\sounds\*.wav"; DestDir: "{app}\assets\sounds"; Flags: ignoreversion
 ; Eingebettetes Python 3.10.11 (offizielle "embeddable" Distribution von
 ; python.org) fuer den Log-Server (vry_log_server.py) - damit braucht
 ; RankYoinker keine systemweite Python-Installation mehr. "lib" (weiter

@@ -60,7 +60,7 @@
   "style_ovl_nodata": "Noch kein Match auf dieser Map",
   "style_ovl_plants": "Plants {list}",
   "lol_ovl_title": "SPELLS",
-  "lol_ovl_hint": "Klick = Spell benutzt"
+  "lol_ovl_hint": "Klick = benutzt · Ziehen = verschieben"
  },
  "settings": {
   "on": true,
@@ -668,7 +668,7 @@
     "report_hl_flawless": "Flawless round {r}",
     "report_hl_firstbloods": "{n} first kills",
     "lol_ovl_title": "SPELLS",
-    "lol_ovl_hint": "Click = spell used"
+    "lol_ovl_hint": "Click = used · Drag = move"
    },
    "pregame": {
     "id": "m1",
@@ -1119,7 +1119,7 @@
     "report_hl_flawless": "Flawless w rundzie {r}",
     "report_hl_firstbloods": "{n} first kills",
     "lol_ovl_title": "CZARY",
-    "lol_ovl_hint": "Klik = czar użyty"
+    "lol_ovl_hint": "Klik = użyty · Przeciągnij = przesuń"
    },
    "pregame": {
     "id": "m1",
@@ -1570,7 +1570,7 @@
     "report_hl_flawless": "Manche {r} sans perte",
     "report_hl_firstbloods": "{n} first kills",
     "lol_ovl_title": "SORTS",
-    "lol_ovl_hint": "Clic = sort utilisé"
+    "lol_ovl_hint": "Clic = utilisé · Glisser = déplacer"
    },
    "pregame": {
     "id": "m1",
@@ -2021,7 +2021,7 @@
     "report_hl_flawless": "Ronda {r} sin bajas",
     "report_hl_firstbloods": "{n} first kills",
     "lol_ovl_title": "HECHIZOS",
-    "lol_ovl_hint": "Clic = hechizo usado"
+    "lol_ovl_hint": "Clic = usado · Arrastrar = mover"
    },
    "pregame": {
     "id": "m1",
@@ -2472,7 +2472,7 @@
     "report_hl_flawless": "{r}. rauntta kayıpsız galibiyet",
     "report_hl_firstbloods": "{n} first kill",
     "lol_ovl_title": "BÜYÜLER",
-    "lol_ovl_hint": "Tık = büyü kullanıldı"
+    "lol_ovl_hint": "Tık = kullanıldı · Sürükle = taşı"
    },
    "pregame": {
     "id": "m1",
@@ -2923,7 +2923,7 @@
     "report_hl_flawless": "{r}라운드 무손실 승리",
     "report_hl_firstbloods": "퍼스트 킬 {n}",
     "lol_ovl_title": "주문",
-    "lol_ovl_hint": "클릭 = 주문 사용"
+    "lol_ovl_hint": "클릭 = 사용 · 드래그 = 이동"
    },
    "pregame": {
     "id": "m1",
@@ -3374,7 +3374,7 @@
     "report_hl_flawless": "Rodada {r} perfeita",
     "report_hl_firstbloods": "{n} first kills",
     "lol_ovl_title": "FEITIÇOS",
-    "lol_ovl_hint": "Clique = feitiço usado"
+    "lol_ovl_hint": "Clique = usado · Arrastar = mover"
    },
    "pregame": {
     "id": "m1",
@@ -3825,7 +3825,7 @@
     "report_hl_flawless": "Раунд {r} без потерь",
     "report_hl_firstbloods": "first kills: {n}",
     "lol_ovl_title": "ЗАКЛИНАНИЯ",
-    "lol_ovl_hint": "Клик = использовано"
+    "lol_ovl_hint": "Клик = использован · Тянуть = двигать"
    },
    "pregame": {
     "id": "m1",
@@ -4276,7 +4276,7 @@
     "report_hl_flawless": "ラウンド{r}をノーダメージ勝利",
     "report_hl_firstbloods": "ファーストキル{n}",
     "lol_ovl_title": "スペル",
-    "lol_ovl_hint": "クリック = 使用済み"
+    "lol_ovl_hint": "クリック = 使用 · ドラッグ = 移動"
    },
    "pregame": {
     "id": "m1",
@@ -4709,6 +4709,15 @@
       "img": "img/sp-teleport.png",
       "cd": 300.0,
       "end": null
+     },
+     {
+      "slot": 3,
+      "ult": true,
+      "name": "R",
+      "img": "img/ult-darius.png",
+      "cd": 100.0,
+      "end": null,
+      "locked": false
      }
     ]
    },
@@ -4765,6 +4774,15 @@
       "img": "img/sp-ignite.png",
       "cd": 180.0,
       "end": 750.0
+     },
+     {
+      "slot": 3,
+      "ult": true,
+      "name": "R",
+      "img": "img/ult-ahri.png",
+      "cd": 100.0,
+      "end": 790.0,
+      "locked": false
      }
     ]
    },
@@ -4821,6 +4839,15 @@
       "img": "img/sp-exhaust.png",
       "cd": 240.0,
       "end": 837.0
+     },
+     {
+      "slot": 3,
+      "ult": true,
+      "name": "R",
+      "img": "img/ult-thresh.png",
+      "cd": null,
+      "end": null,
+      "locked": true
      }
     ]
    }

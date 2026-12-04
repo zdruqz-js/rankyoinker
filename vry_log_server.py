@@ -7227,12 +7227,14 @@ OVL_CFG = os.path.join(DATA_DIR, "game-overlay.json")
 OVL_ERR = os.path.join(DATA_DIR, "game-overlay-error.txt")
 OVL_DEFAULTS = {"on": True, "pregame": True, "board": True, "result": True,
                 "key": "tab", "side": "right", "size": "m",
-                # League: Summoner-Spell-Timer der Gegner (2.7.2-dev1), unabhaengig vom VALORANT-Schalter "on"
-                "lol": True, "lolShow": "always", "lolKey": "tab", "lolPos": "tr", "lolSize": "m"}
-OVL_BOOLS = ("on", "pregame", "board", "result", "lol")
+                # League: Summoner-Spell-Timer der Gegner (2.7.2-dev1), unabhaengig vom VALORANT-Schalter "on".
+                # Seit 2.7.2-dev3 wie in VALORANT nur bei gehaltener Tab-Taste (lolShow/lolKey/lolPos sind weg),
+                # Position per Ziehen im Spiel (lolX/lolY: Mitte/Oberkante als Anteil des Bildschirms, None = oben rechts)
+                "lol": True, "lolSize": "m", "lolUlt": True, "lolSoon": True, "lolSound": True,
+                "lolX": None, "lolY": None}
+OVL_BOOLS = ("on", "pregame", "board", "result", "lol", "lolUlt", "lolSoon", "lolSound")
 OVL_KEYS = ("tab", "capslock", "f1", "f2", "f3", "f4", "x1", "x2")
 OVL_CHOICES = {"key": OVL_KEYS, "side": ("right", "left"), "size": ("s", "m", "l"),
-               "lolShow": ("always", "hold", "toggle"), "lolKey": OVL_KEYS, "lolPos": ("tr", "tl", "r", "l"),
                "lolSize": ("s", "m", "l")}
 OVL_ALIVE = 5.0             # so frisch muss die letzte Abfrage des Overlays sein
 OVL_STOP_GRACE = 8.0        # ein tasklist-Aussetzer beendet das Overlay nicht gleich
@@ -7291,7 +7293,35 @@ def _ovl_settings_from(data):
     for k, allowed in OVL_CHOICES.items():
         if raw.get(k) in allowed:
             out[k] = raw[k]
+    x, y = _ovl_frac(raw.get("lolX")), _ovl_frac(raw.get("lolY"))
+    if x is not None and y is not None:
+        out["lolX"], out["lolY"] = x, y
     return out
+
+
+def _ovl_frac(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.0 <= v <= 1.0:
+        return None
+    return round(float(v), 4)
+
+
+def ovl_lol_pos_save(body):
+    """Spiel-Overlay: League-Fenster wurde verschoben (Ziehen bei gehaltener Tab-Taste)."""
+    x, y = _ovl_frac(body.get("x")), _ovl_frac(body.get("y"))
+    if x is None or y is None:
+        return {"ok": False, "error": "bad"}
+    with _config_lock:
+        try:
+            data = _load_json(CONFIG_JSON_FILE, for_update=True)
+        except _FileBusy:
+            return _config_busy()
+        cur = _ovl_settings_from(data)
+        cur["lolX"], cur["lolY"] = x, y
+        data["gameOverlay"] = cur
+        _save_json(CONFIG_JSON_FILE, data)
+    _ovl_cfg_cache["mtime"] = None
+    record_feature("lol_overlay_moved")
+    return {"ok": True}
 
 
 def ovl_settings():
@@ -7315,13 +7345,15 @@ def set_ovl_settings(body, local=True):
         except _FileBusy:
             return _config_busy()
         cur = _ovl_settings_from(data)
-        was_on, lol_was_on = cur["on"], cur["lol"]
+        was_on, lol_was_on, snd_was_on = cur["on"], cur["lol"], cur["lolSound"]
         for k in OVL_BOOLS:
             if isinstance(body.get(k), bool):
                 cur[k] = body[k]
         for k, allowed in OVL_CHOICES.items():
             if body.get(k) in allowed:
                 cur[k] = body[k]
+        if body.get("lolPosReset") is True:
+            cur["lolX"] = cur["lolY"] = None
         data["gameOverlay"] = cur
         _save_json(CONFIG_JSON_FILE, data)
     _ovl_cfg_cache["mtime"] = None
@@ -7329,6 +7361,8 @@ def set_ovl_settings(body, local=True):
         record_feature("game_overlay_off")
     if lol_was_on and not cur["lol"]:
         record_feature("lol_overlay_off")
+    if snd_was_on and not cur["lolSound"]:
+        record_feature("lol_sound_off")
     _ovl_wake.set()
     return {"ok": True, "settings": cur}
 
@@ -8082,6 +8116,8 @@ def ovl_action(body):
         return {"ok": True}
     if act == "lolspell":
         return lol_ovl_spell(body)
+    if act == "lolpos":
+        return ovl_lol_pos_save(body)
     if act == "open":
         _ovl["dismissed"] = str(body.get("id") or "")
         threading.Thread(target=open_overlay_in_browser, daemon=True).start()
@@ -12643,6 +12679,13 @@ def lol_live_game():
 LOL_OVL_FETCH = 1.0             # so alt darf /allgamedata sein
 LOL_OVL_FAIL = 3.0              # nach einem Fehlschlag so lange nicht erneut fragen
 LOL_OVL_PREVIEW = 25.0          # Vorschau-Dauer (Sekunden)
+LOL_OVL_HOLD = 10.0             # so lange haelt der Dienst den letzten Stand, wenn /allgamedata mal nicht antwortet
+                                # (bis 2.7.2-dev2 verschwand das Fenster samt Timern bei jedem Aussetzer fuer 3 s)
+LOL_ULT_MIN_CD = 20.0           # kuerzere Ultimates (Jayce, Elise, Udyr ...) lohnen keinen Timer
+LOL_ITEMS_URL = ("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/"
+                 "global/default/v1/items.json")
+LOL_CHAMP_URL = ("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/"
+                 "global/default/v1/champions/%d.json")
 LOL_GAME_EXE = LOL_GAME_PROC
 # Summoner Spell Haste aus Items (Werte aus Data Dragon 16.23, Stand 2026-12-04)
 LOL_SSH_ITEMS = {3158: 10, 3171: 20, 223158: 10}
@@ -12661,8 +12704,12 @@ LOL_SPELLS_URL = ("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-gam
                   "global/default/v1/summoner-spells.json")
 LOL_CD_ASSETS = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/"
 _lol_spells = {"ts": 0.0, "byId": {}, "busy": False}
+# Item-Haste aus den Item-Texten von CommunityDragon: id -> (Summoner Spell Haste, Ability Haste, Ultimate Haste)
+_lol_items = {"ts": 0.0, "byId": {}, "busy": False}
+_lol_ults = {}                  # Champion-ID -> {"cds": [...], "icon": url} oder {"fail": Zeit}
+_lol_ults_busy = set()
 _lol_ovl = {"id": None, "timers": {}, "data": None, "ts": 0.0, "failAt": 0.0, "lastGt": None,
-            "preview": {}}
+            "preview": {}, "names": set()}
 _lol_ovl_lock = threading.Lock()
 
 
@@ -12725,20 +12772,117 @@ def _lol_spell_base_cd(sid):
     return info.get("cd") or (float(LOL_SPELL_CD[sid]) if sid in LOL_SPELL_CD else None)
 
 
+def _lol_item_catalog():
+    """Haste-Werte je Item (einmal am Tag im Hintergrund). Ability Haste steht im <stats>-Block,
+    Ultimate- und Summoner-Spell-Haste im Passiv-Text ("Gain 20 Ultimate Ability Haste")."""
+    now = time.time()
+    if (now - _lol_items["ts"] < 86400 and _lol_items["byId"]) or _lol_items["busy"]:
+        return _lol_items["byId"]
+    if now - _lol_items["ts"] < 600:
+        return _lol_items["byId"]
+    _lol_items["busy"] = True
+
+    def num(rx, text):
+        return sum(int(x) for x in re.findall(rx, text))
+
+    def run():
+        try:
+            status, j = _http(LOL_ITEMS_URL, {"User-Agent": _IMG_UA}, timeout=10)
+            if status == 200 and isinstance(j, list):
+                out = {}
+                for it in j:
+                    iid, desc = it.get("id"), str(it.get("description") or "")
+                    if not isinstance(iid, int):
+                        continue
+                    st = re.search(r"<stats>(.*?)</stats>", desc, re.S)
+                    ah = num(r"<attention>\s*(\d+)</attention>\s*Ability Haste", st.group(1)) if st else 0
+                    uah = num(r"Gain (\d+) Ultimate (?:Ability )?Haste", desc)
+                    ssh = num(r"Gain (\d+) Summoner Spell Haste", desc)
+                    if ah or uah or ssh:
+                        out[iid] = (ssh, ah, uah)
+                if out:
+                    _lol_items["byId"] = out
+            _lol_items["ts"] = time.time()
+        except Exception:
+            _lol_items["ts"] = time.time() - 86400 + 600
+        finally:
+            _lol_items["busy"] = False
+
+    threading.Thread(target=run, daemon=True).start()
+    return _lol_items["byId"]
+
+
 def _lol_haste(items):
-    total = 0
+    """(Summoner Spell Haste, Ability Haste, Ultimate Haste) aus den sichtbaren Items."""
+    cat = _lol_item_catalog()
+    ssh = ah = uah = 0
     for it in items or []:
         try:
-            total += LOL_SSH_ITEMS.get(int(it.get("itemID")), 0)
+            iid = int(it.get("itemID"))
         except (TypeError, ValueError, AttributeError):
-            pass
-    return total
+            continue
+        h = cat.get(iid)
+        if h:
+            ssh, ah, uah = ssh + h[0], ah + h[1], uah + h[2]
+        else:
+            ssh += LOL_SSH_ITEMS.get(iid, 0)       # Rueckfall, solange der Katalog fehlt
+    return ssh, ah, uah
+
+
+def _lol_champ_id(raw_name, name):
+    cat = _lol_champion_catalog()
+    alias = re.sub(r"^game_character_displayname_", "", str(raw_name or ""), flags=re.I).lower()
+    return cat.get("byAlias", {}).get(alias) or cat["byName"].get(str(name or "").lower())
+
+
+def _lol_ult_info(cid):
+    """Cooldowns je Stufe + Symbol der Ultimate (CommunityDragon, je Champion einmal im Hintergrund)."""
+    if not cid:
+        return None
+    info = _lol_ults.get(cid)
+    if info and "cds" in info:
+        return info
+    if (info and time.time() - info.get("fail", 0) < 600) or cid in _lol_ults_busy:
+        return None
+    _lol_ults_busy.add(cid)
+
+    def run():
+        try:
+            status, j = _http(LOL_CHAMP_URL % cid, {"User-Agent": _IMG_UA}, timeout=10)
+            sp = (j.get("spells") or [None] * 4)[3] if status == 200 and isinstance(j, dict) else None
+            cds = [float(x) for x in (sp or {}).get("cooldownCoefficients") or [] if isinstance(x, (int, float))]
+            if not cds:
+                raise ValueError("keine Cooldowns")
+            path = str(sp.get("abilityIconPath") or "")
+            icon = (LOL_CD_ASSETS + re.sub(r"(?i)^/lol-game-data/assets/", "", path).lower()) if path else None
+            _lol_ults[cid] = {"cds": cds[:3], "icon": icon}
+        except Exception:
+            _lol_ults[cid] = {"fail": time.time()}
+        finally:
+            _lol_ults_busy.discard(cid)
+
+    threading.Thread(target=run, daemon=True).start()
+    return None
+
+
+def _lol_ult_view(cid, level, haste, end):
+    """Dritter "Spell" je Gegner: die Ultimate. Stufe aus dem Level geschaetzt (6/11/16), Haste aus Items -
+    Runen wie Ultimate Hunter sind fuer Gegner nicht sichtbar (Timer dann etwas zu lang)."""
+    info = _lol_ult_info(cid)
+    if not info:
+        return None
+    lv = level if isinstance(level, int) else 0
+    rank = 3 if lv >= 16 else 2 if lv >= 11 else 1 if lv >= 6 else 0
+    base = info["cds"][min(rank, len(info["cds"])) - 1] if rank else None
+    if rank and (not base or base < LOL_ULT_MIN_CD):
+        return None
+    return {"slot": 3, "ult": True, "name": "R", "img": _ovl_img(info["icon"]) if info.get("icon") else None,
+            "cd": round(base * 100.0 / (100.0 + haste), 1) if base else None, "end": end if rank else None,
+            "locked": not rank}
 
 
 def _lol_champ_img(raw_name, name):
-    cat = _lol_champion_catalog()
-    alias = re.sub(r"^game_character_displayname_", "", str(raw_name or ""), flags=re.I).lower()
-    cid = cat.get("byAlias", {}).get(alias) or cat["byName"].get(str(name or "").lower())
+    cid = _lol_champ_id(raw_name, name)
     return _ovl_img("https://cdn.communitydragon.org/latest/champion/%d/square" % cid) if cid else None
 
 
@@ -12766,33 +12910,44 @@ def _lol_ovl_build(j, now):
     mine = next((p.get("team") for p in players if me in (p.get("riotId"), p.get("summonerName"))), None)
     if not mine:
         return None
-    sig = hashlib.sha256(json.dumps(sorted("%s|%s|%s" % (p.get("team"), p.get("rawChampionName"), p.get("riotId"))
-                                           for p in players)).encode("utf-8")).hexdigest()[:16]
+    # Neue Partie nur, wenn die Spielzeit deutlich zurueckspringt oder kaum noch jemand von vorher dabei ist.
+    # Bis 2.7.2-dev2 loeschte JEDE Aenderung an Team/Champion/Riot-ID aller 10 Spieler alle Timer (z. B. wenn ein
+    # Name erst spaeter geliefert wird) - und die Timer hingen am Champion-Namen.
+    names = {str(p.get("riotId") or p.get("summonerName") or "") for p in players} - {""}
     with _lol_ovl_lock:
-        last = _lol_ovl["lastGt"]
-        if _lol_ovl["id"] != sig or (last is not None and gt + 30 < last):
-            _lol_ovl.update(id=sig, timers={})     # neue Partie (oder dieselben Champions erneut)
-        _lol_ovl["lastGt"] = gt
+        last, prev = _lol_ovl["lastGt"], _lol_ovl["names"]
+        new_game = (_lol_ovl["id"] is None or (last is not None and gt + 30 < last)
+                    or (prev and names and len(prev & names) * 2 < min(len(prev), len(names))))
+        if new_game:
+            sig = hashlib.sha256(json.dumps(sorted(names) + [round(gt)]).encode("utf-8")).hexdigest()[:16]
+            _lol_ovl.update(id=sig, timers={})
+        sig = _lol_ovl["id"]
+        _lol_ovl["lastGt"], _lol_ovl["names"] = gt, names or prev
         timers = {k: v for k, v in _lol_ovl["timers"].items() if v > gt - 60}
         _lol_ovl["timers"] = timers
     enemies, seen = [], {}
     for p in players:
         if p.get("team") == mine:
             continue
-        base_key = "%s|%s" % (p.get("rawChampionName") or p.get("championName"), p.get("riotId") or "")
+        base_key = str(p.get("riotId") or p.get("summonerName") or "") or str(p.get("rawChampionName") or
+                                                                             p.get("championName"))
         seen[base_key] = seen.get(base_key, 0) + 1
         key = base_key if seen[base_key] == 1 else "%s|%d" % (base_key, seen[base_key])
-        haste = _lol_haste(p.get("items"))
+        ssh, ah, uah = _lol_haste(p.get("items"))
         sps = p.get("summonerSpells") or {}
         spells = []
         for slot, name in ((1, "summonerSpellOne"), (2, "summonerSpellTwo")):
             sid = _lol_spell_id(sps.get(name))
-            spells.append(_lol_spell_view(sid, haste, slot, timers.get("%s#%d" % (key, slot))))
+            spells.append(_lol_spell_view(sid, ssh, slot, timers.get("%s#%d" % (key, slot))))
+        ult = _lol_ult_view(_lol_champ_id(p.get("rawChampionName"), p.get("championName")), p.get("level"),
+                            ah + uah, timers.get("%s#3" % key))
+        if ult:
+            spells.append(ult)
         dead = bool(p.get("isDead"))
         rt = p.get("respawnTimer")
         enemies.append({"key": key, "champ": p.get("championName") or "",
                         "img": _lol_champ_img(p.get("rawChampionName"), p.get("championName")),
-                        "level": p.get("level"), "dead": dead, "haste": haste,
+                        "level": p.get("level"), "dead": dead, "haste": ssh,
                         "respawnAt": round(gt + rt, 1) if dead and isinstance(rt, (int, float)) and rt > 0 else None,
                         "pos": str(p.get("position") or "").upper(), "spells": spells})
     if not enemies:
@@ -12816,23 +12971,38 @@ def lol_ovl_state():
                     sp["end"] = _lol_ovl["timers"].get("%s#%d" % (e["key"], sp["slot"]))
         return data
     if now - _lol_ovl["failAt"] < LOL_OVL_FAIL:
-        return None
+        return _lol_ovl_held(now)
     try:
         status, j = _http(LIVE_URL + "/allgamedata", {}, timeout=2, local_unverified=True)
     except Exception:
         status, j = 0, None
     data = _lol_ovl_build(j, now) if status == 200 and isinstance(j, dict) else None
     if data is None:
-        _lol_ovl.update(data=None, ts=0.0, failAt=now)
-        return None
+        _lol_ovl.update(failAt=now)
+        return _lol_ovl_held(now)
     _lol_ovl.update(data=data, ts=now, failAt=0.0)
     return data
+
+
+def _lol_ovl_held(now):
+    """Letzter guter Stand mit weitergezaehlter Spielzeit - ein kurzer Aussetzer der Live-API (Ladespitzen,
+    Timeout) laesst das Fenster und die Timer nicht mehr verschwinden."""
+    data = _lol_ovl["data"]
+    if data is None or now - _lol_ovl["ts"] > LOL_OVL_HOLD:
+        _lol_ovl.update(data=None, ts=0.0)
+        return None
+    out = dict(data, gameTime=round(data["gameTime"] + (now - data["at"]), 2), at=now)
+    with _lol_ovl_lock:
+        for e in out["enemies"]:
+            for sp in e["spells"]:
+                sp["end"] = _lol_ovl["timers"].get("%s#%d" % (e["key"], sp["slot"]))
+    return out
 
 
 def lol_ovl_spell(body):
     """Klick im Overlay: Timer setzen ("end" = Spielzeit, wann der Spell wieder da ist) oder loeschen."""
     mid, key, slot, end = body.get("id"), str(body.get("key") or ""), body.get("slot"), body.get("end")
-    if slot not in (1, 2) or not key:
+    if slot not in (1, 2, 3) or not key:
         return {"ok": False, "error": "bad"}
     preview = isinstance(mid, str) and mid.startswith("preview")
     with _lol_ovl_lock:
@@ -12850,7 +13020,7 @@ def lol_ovl_spell(body):
             return {"ok": False, "error": "bad"}
         timers[tkey] = round(float(end), 2)
     if not preview:
-        record_feature("lol_spell_timer")
+        record_feature("lol_ult_timer" if slot == 3 else "lol_spell_timer")
     return {"ok": True}
 
 
@@ -12863,8 +13033,10 @@ def _lol_ovl_preview_start():
     now = time.time()
     _lol_champion_catalog()
     _lol_spell_catalog()
+    for cid, *_ in _LOL_SAMPLE:
+        _lol_ult_info(cid)
     with _lol_ovl_lock:
-        _lol_ovl["preview"] = {"Darius#1": 600.0 + 187.0}
+        _lol_ovl["preview"] = {"Darius#1": 600.0 + 187.0, "Thresh#1": 600.0 + 9.0, "Ahri#3": 600.0 + 64.0}
     _ovl["previewLolAt"] = now
 
 
@@ -12875,10 +13047,13 @@ def _lol_ovl_preview_data(now):
     enemies = []
     for cid, name, level, spells, haste in _LOL_SAMPLE:
         img = _ovl_img("https://cdn.communitydragon.org/latest/champion/%d/square" % cid)
+        sps = [_lol_spell_view(sid, haste, i + 1, timers.get("%s#%d" % (name, i + 1))) for i, sid in enumerate(spells)]
+        ult = _lol_ult_view(cid, level, 0, timers.get("%s#3" % name))
+        if ult:
+            sps.append(ult)
         enemies.append({"key": name, "champ": name, "img": img, "level": level, "haste": haste,
                         "dead": name == "Lee Sin", "respawnAt": 600.0 + 14 if name == "Lee Sin" else None,
-                        "pos": "", "spells": [_lol_spell_view(sid, haste, i + 1, timers.get("%s#%d" % (name, i + 1)))
-                                              for i, sid in enumerate(spells)]})
+                        "pos": "", "spells": sps})
     return {"id": "preview-%d" % int(_ovl["previewLolAt"]), "gameTime": round(gt, 2), "at": now,
             "mode": "CLASSIC", "enemies": enemies, "preview": True}
 

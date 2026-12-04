@@ -3486,27 +3486,27 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
       <div class="set-group">
         <button type="button" class="lol-toggle set-toggle set-row" id="ovlLolToggle" role="switch" aria-checked="false">
           <span class="set-ic" data-ic="clock"></span>
-          <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_toggle">Summoner-Spell-Timer</span><small data-i18n="ovl_lol_toggle_hint">Gegner-Spells in League – ein Klick auf Flash &amp; Co. startet den Cooldown, Rechtsklick setzt zurück. Nur im randlosen Vollbild oder Fenstermodus sichtbar.</small></span>
+          <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_toggle">Summoner-Spell-Timer</span><small data-i18n="ovl_lol_toggle_hint">Tab halten zeigt die Gegner-Spells – Klick auf Flash &amp; Co. startet den Cooldown, Rechtsklick setzt zurück, freie Fläche ziehen verschiebt das Fenster. Nur im randlosen Vollbild oder Fenstermodus.</small></span>
           <span class="sw"></span>
         </button>
       </div>
       <div class="ovl-opts" id="ovlLolOpts">
         <div class="set-group set-gap">
-          <div class="set-row set-field">
-            <span class="set-ic" data-ic="eye"></span>
-            <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_show_label">Anzeigen</span></span>
-            <div class="cdrop" id="ovlLolShowDrop"></div>
-          </div>
-          <div class="set-row set-field ovl-lol-key">
-            <span class="set-ic" data-ic="keyboard"></span>
-            <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_key_label">Taste</span></span>
-            <div class="cdrop" id="ovlLolKeyDrop"></div>
-          </div>
-          <div class="set-row set-field">
-            <span class="set-ic" data-ic="panel"></span>
-            <span class="st-txt"><span class="lbl" data-i18n="ovl_side_label">Position</span></span>
-            <div class="cdrop" id="ovlLolPosDrop"></div>
-          </div>
+          <button type="button" class="lol-toggle set-toggle set-row ovl-sub" data-ovl-lol="lolUlt" role="switch" aria-checked="false">
+            <span class="set-ic" data-ic="crown"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_ult">Ultimates</span><small data-i18n="ovl_lol_ult_hint">Ab Level 6 auch die Ultimate der Gegner anklicken – Cooldown je nach Level und Items</small></span>
+            <span class="sw"></span>
+          </button>
+          <button type="button" class="lol-toggle set-toggle set-row ovl-sub" data-ovl-lol="lolSoon" role="switch" aria-checked="false">
+            <span class="set-ic" data-ic="clock"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_soon">Kurz vorher einblenden</span><small data-i18n="ovl_lol_soon_hint">5 Sekunden bevor ein Spell wieder da ist, erscheint der Gegner auch ohne Tab</small></span>
+            <span class="sw"></span>
+          </button>
+          <button type="button" class="lol-toggle set-toggle set-row ovl-sub" data-ovl-lol="lolSound" role="switch" aria-checked="false">
+            <span class="set-ic" data-ic="sparkles"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_sound">Sounds</span><small data-i18n="ovl_lol_sound_hint">Leiser Tick in den letzten 5 Sekunden und ein Ton, sobald der Spell wieder da ist</small></span>
+            <span class="sw"></span>
+          </button>
           <div class="set-row set-field">
             <span class="set-ic" data-ic="maximize"></span>
             <span class="st-txt"><span class="lbl" data-i18n="ovl_size_label">Größe</span></span>
@@ -3517,6 +3517,10 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           <button type="button" class="set-row set-link" id="ovlLolPreviewBtn">
             <span class="set-ic" data-ic="eye"></span>
             <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_preview_btn">Vorschau zeigen (League)</span></span>
+          </button>
+          <button type="button" class="set-row set-link" id="ovlLolPosReset" hidden>
+            <span class="set-ic" data-ic="refresh"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="ovl_lol_pos_reset">Position zurücksetzen</span><small data-i18n="ovl_lol_pos_reset_hint">Fenster wieder oben rechts</small></span>
           </button>
         </div>
       </div>
@@ -4621,11 +4625,16 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     lol.classList.toggle('on', !!ovlCfg.lol);
     lol.setAttribute('aria-checked', ovlCfg.lol ? 'true' : 'false');
     document.getElementById('ovlLolOpts').classList.toggle('off', !ovlCfg.lol);
-    document.querySelector('.ovl-lol-key').style.opacity = ovlCfg.lolShow === 'always' ? '.5' : '';
+    // seit 2.7.2-dev3: nur Tab halten (wie VALORANT), Position per Ziehen im Spiel
+    document.querySelectorAll('#ovlLolOpts [data-ovl-lol]').forEach(b => {
+      const on = ovlCfg[b.getAttribute('data-ovl-lol')] !== false;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    document.getElementById('ovlLolPosReset').hidden = typeof ovlCfg.lolX !== 'number';
     if(ovlDrops){
       ovlDrops.key.value = ovlCfg.key; ovlDrops.side.value = ovlCfg.side; ovlDrops.size.value = ovlCfg.size;
-      ovlDrops.lolShow.value = ovlCfg.lolShow; ovlDrops.lolKey.value = ovlCfg.lolKey;
-      ovlDrops.lolPos.value = ovlCfg.lolPos; ovlDrops.lolSize.value = ovlCfg.lolSize;
+      ovlDrops.lolSize.value = ovlCfg.lolSize;
     }
   }
   function ovlPreview(game){
@@ -4645,7 +4654,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
   }
   function initOvlSettings(cfg){
     ovlCfg = Object.assign({on: true, pregame: true, board: true, result: true, key: 'tab', side: 'right', size: 'm',
-      lol: true, lolShow: 'always', lolKey: 'tab', lolPos: 'tr', lolSize: 'm'}, cfg || {});
+      lol: true, lolSize: 'm', lolUlt: true, lolSoon: true, lolSound: true, lolX: null, lolY: null}, cfg || {});
     document.getElementById('ovlSection').hidden = false;
     document.getElementById('setNavOverlay').hidden = false;
     if(sidebar.classList.contains('open')) showSetSec(setSec);
@@ -4659,20 +4668,17 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
         size: makeDropdown(document.getElementById('ovlSizeDrop'),
           [{value: 's', label: t('ovl_size_s')}, {value: 'm', label: t('ovl_size_m')}, {value: 'l', label: t('ovl_size_l')}],
           ovlCfg.size, v => setOvl({size: v})),
-        lolShow: makeDropdown(document.getElementById('ovlLolShowDrop'),
-          ['always', 'hold', 'toggle'].map(k => ({value: k, label: t('ovl_lol_show_' + k)})),
-          ovlCfg.lolShow, v => setOvl({lolShow: v})),
-        lolKey: makeDropdown(document.getElementById('ovlLolKeyDrop'), OVL_KEYS.map(k => ({value: k, label: ovlKeyLabel(k)})),
-          ovlCfg.lolKey, v => setOvl({lolKey: v})),
-        lolPos: makeDropdown(document.getElementById('ovlLolPosDrop'),
-          ['tr', 'tl', 'r', 'l'].map(k => ({value: k, label: t('ovl_lol_pos_' + k)})),
-          ovlCfg.lolPos, v => setOvl({lolPos: v})),
         lolSize: makeDropdown(document.getElementById('ovlLolSizeDrop'),
           [{value: 's', label: t('ovl_size_s')}, {value: 'm', label: t('ovl_size_m')}, {value: 'l', label: t('ovl_size_l')}],
           ovlCfg.lolSize, v => setOvl({lolSize: v})),
       };
       document.getElementById('ovlLolToggle').addEventListener('click', () => setOvl({lol: !ovlCfg.lol}));
       document.getElementById('ovlLolPreviewBtn').addEventListener('click', () => ovlPreview('lol'));
+      document.getElementById('ovlLolPosReset').addEventListener('click', () => setOvl({lolPosReset: true, lolX: null, lolY: null}));
+      document.querySelectorAll('#ovlLolOpts [data-ovl-lol]').forEach(b => b.addEventListener('click', () => {
+        const k = b.getAttribute('data-ovl-lol');
+        setOvl({[k]: ovlCfg[k] === false});
+      }));
       document.getElementById('ovlToggle').addEventListener('click', () => setOvl({on: !ovlCfg.on}));
       document.querySelectorAll('#ovlOpts [data-ovl]').forEach(b => b.addEventListener('click', () => {
         const k = b.getAttribute('data-ovl');
