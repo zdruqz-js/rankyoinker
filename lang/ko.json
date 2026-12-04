@@ -704,6 +704,8 @@
     "set_privacy_label": "개인정보",
     "usage_stats": "익명 사용 통계",
     "usage_stats_hint": "어떤 기능을 쓰는지와 오류 보고 – Riot ID는 보내지 않아요. 끄면 버전과 언어만 보내요.",
+    "update_channel_dev": "개발 버전 받기",
+    "update_channel_dev_hint": "새 기능을 먼저 써 보세요 – 버그가 있을 수 있어요. 끄면 안정 버전만 받아요.",
     "privacy_policy": "개인정보 처리방침",
     "privacy_policy_hint": "RankYoinker가 보내고 저장하는 정보",
     "risk_title": "이 기능을 사용하기 전에",

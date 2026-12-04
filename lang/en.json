@@ -704,6 +704,8 @@
     "set_privacy_label": "Privacy",
     "usage_stats": "Anonymous usage statistics",
     "usage_stats_hint": "Which features are used, plus error reports – no Riot ID. Off: only version and language are sent.",
+    "update_channel_dev": "Get dev versions",
+    "update_channel_dev_hint": "Try new features early – they may have bugs. Off: stable versions only.",
     "privacy_policy": "Privacy policy",
     "privacy_policy_hint": "What RankYoinker sends and stores",
     "risk_title": "Before you use this feature",

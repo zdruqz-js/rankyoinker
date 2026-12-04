@@ -703,6 +703,8 @@
     "set_privacy_label": "プライバシー",
     "usage_stats": "匿名の使用統計",
     "usage_stats_hint": "使われている機能とエラー報告（Riot IDは送信しません）。オフにするとバージョンと言語のみ送信します。",
+    "update_channel_dev": "開発版を受け取る",
+    "update_channel_dev_hint": "新機能をいち早く試せます（不具合がある場合があります）。オフにすると安定版のみ。",
     "privacy_policy": "プライバシーポリシー",
     "privacy_policy_hint": "RankYoinkerが送信・保存する内容",
     "risk_title": "この機能を使う前に",

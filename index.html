@@ -3550,6 +3550,11 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           <span class="set-ic" data-ic="refresh"></span>
           <span class="st-txt"><span class="lbl" data-i18n="check_for_updates">Nach Updates suchen</span><small data-i18n="set_update_hint">Sucht nach einer neuen Version</small></span>
         </button>
+        <button type="button" class="lol-toggle set-toggle set-row" id="devChannelToggle" role="switch" aria-checked="false" hidden>
+          <span class="set-ic" data-ic="sparkles"></span>
+          <span class="st-txt"><span class="lbl" data-i18n="update_channel_dev">Dev-Versionen erhalten</span><small data-i18n="update_channel_dev_hint">Neue Funktionen vorab testen – können Fehler haben. Aus: nur stabile Versionen.</small></span>
+          <span class="sw"></span>
+        </button>
         <button type="button" class="set-row set-link" id="problemBtn">
           <span class="set-ic" data-ic="bug"></span>
           <span class="st-txt"><span class="lbl" data-i18n="problem_report">Problem melden</span><small data-i18n="set_problem_hint">Fehler beschreiben und Diagnose mitschicken</small></span>
@@ -4454,6 +4459,38 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
         .catch(() => toast('error', t('generic_error'), t('err_local_service_port')))
         .finally(() => { btn.disabled = false; });
     });
+  })();
+
+  // Update-Kanal (2.7.2-dev2): vorher nur von Hand per "updateChannel" in config.json.
+  // Nur am PC (das Handy installiert nichts). Nach dem Umschalten sofort neu pruefen -
+  // zurueck auf stable bietet eine laufende Dev-Version dann die aktuelle stable an.
+  (function initDevChannel(){
+    const btn = document.getElementById('devChannelToggle');
+    if(!btn) return;
+    let on = false;
+    const paint = () => { btn.classList.toggle('on', on); btn.setAttribute('aria-checked', on ? 'true' : 'false'); };
+    btn.addEventListener('click', () => {
+      on = !on;
+      paint();
+      api('/api/set-update-channel', {channel: on ? 'dev' : 'stable'})
+        .then(j => {
+          if(!j || !j.ok){ on = !on; paint(); return; }
+          if(typeof window.ryCheckUpdate === 'function') window.ryCheckUpdate();
+        })
+        .catch(() => { on = !on; paint(); });
+    });
+    setTimeout(() => {
+      if(ON_PHONE) return;
+      fetch(LOG_URL + '/api/local-config', {cache:'no-store'})
+        .then(r => r.json())
+        .then(j => {
+          if(!j || !j.ok) return;
+          on = j.updateChannel === 'dev';
+          paint();
+          btn.hidden = false;
+        })
+        .catch(() => {});
+    }, 0);
   })();
 
   // ================= PERFORMANCE-MODUS (2.5.4) =================
@@ -13481,6 +13518,9 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
         .catch(() => {}); // kein Internet / Website nicht erreichbar -> einfach still bleiben
     });
   }
+
+  // Für den Update-Kanal-Schalter in den Einstellungen (initDevChannel)
+  window.ryCheckUpdate = function () { snoozeUntil = 0; popupShown = false; checkForUpdate(); };
 
   // Einmal kurz nach dem Start, danach jede Minute.
   setTimeout(checkForUpdate, 5000);

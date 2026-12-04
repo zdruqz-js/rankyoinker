@@ -703,6 +703,8 @@
     "set_privacy_label": "Privacidade",
     "usage_stats": "Estatísticas de uso anônimas",
     "usage_stats_hint": "Quais funções são usadas e relatórios de erro – sem Riot ID. Desligado: só a versão e o idioma são enviados.",
+    "update_channel_dev": "Receber versões dev",
+    "update_channel_dev_hint": "Teste novidades antes – podem ter bugs. Desligado: só versões estáveis.",
     "privacy_policy": "Política de privacidade",
     "privacy_policy_hint": "O que o RankYoinker envia e armazena",
     "risk_title": "Antes de usar este recurso",

@@ -1193,6 +1193,26 @@ def set_usage_stats(on, local=True):
     return {"ok": True}
 
 
+def set_update_channel(channel, local=True):
+    """Settings -> About -> "Get dev versions" (2.7.2-dev2). Before, "updateChannel" could only be
+    set by hand in config.json. Only from the PC itself."""
+    if not local:
+        return {"ok": True, "ignored": True}
+    channel = "dev" if str(channel or "").lower() == "dev" else "stable"
+    with _config_lock:
+        try:
+            data = _load_json(CONFIG_JSON_FILE, for_update=True)
+        except _FileBusy:
+            return _config_busy()
+        if str(data.get("updateChannel", "stable")).lower() == channel:
+            return {"ok": True, "updateChannel": channel}
+        data["updateChannel"] = channel
+        _save_json(CONFIG_JSON_FILE, data)
+    if channel == "dev":
+        record_feature("update_channel_dev")
+    return {"ok": True, "updateChannel": channel}
+
+
 _client_report_wake = threading.Event()
 
 
@@ -14804,6 +14824,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/set-perf":
             local = _is_local(self._client_ip())
             self._safe(lambda: set_perf_mode(body.get("on"), local=local))
+        elif path == "/api/set-update-channel":
+            local = _is_local(self._client_ip())
+            self._safe(lambda: set_update_channel(body.get("channel"), local=local))
         elif path == "/api/set-usage-stats":
             local = _is_local(self._client_ip())
             self._safe(lambda: set_usage_stats(body.get("on"), local=local))

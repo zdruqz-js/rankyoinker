@@ -703,6 +703,8 @@
     "set_privacy_label": "Gizlilik",
     "usage_stats": "Anonim kullanım istatistikleri",
     "usage_stats_hint": "Hangi özelliklerin kullanıldığı ve hata raporları – Riot ID olmadan. Kapalı: yalnızca sürüm ve dil gönderilir.",
+    "update_channel_dev": "Dev sürümlerini al",
+    "update_channel_dev_hint": "Yeni özellikleri önceden dene – hata içerebilir. Kapalı: yalnızca kararlı sürümler.",
     "privacy_policy": "Gizlilik politikası",
     "privacy_policy_hint": "RankYoinker'ın neyi gönderip sakladığı",
     "risk_title": "Bu özelliği kullanmadan önce",
