@@ -895,6 +895,21 @@
     "style_scout_first": "1. połowa",
     "style_scout_unknown": "niejasne",
     "style_scout_plants": "Planty: {list}",
-    "style_scout_hint": "Z ostatnich meczów przeciwników na tej mapie: gdzie stali przy pierwszym killu rundy. Tendencje, bez gwarancji."
+    "style_scout_hint": "Z ostatnich meczów przeciwników na tej mapie: gdzie stali przy pierwszym killu rundy. Tendencje, bez gwarancji.",
+    "lol_ovl_title": "CZARY",
+    "lol_ovl_hint": "Klik = czar użyty",
+    "ovl_lol_toggle": "Timery czarów przywoływacza",
+    "ovl_lol_toggle_hint": "Czary przeciwników w League – kliknięcie Flash itp. uruchamia odnowienie, prawy przycisk resetuje. Widoczne tylko w trybie pełnoekranowym bez ramki lub w oknie.",
+    "ovl_lol_show_label": "Pokazuj",
+    "ovl_lol_show_always": "Zawsze",
+    "ovl_lol_show_hold": "Gdy klawisz jest wciśnięty",
+    "ovl_lol_show_toggle": "Klawisz włącza/wyłącza",
+    "ovl_lol_key_label": "Klawisz",
+    "ovl_lol_pos_tr": "Prawy górny róg",
+    "ovl_lol_pos_tl": "Lewy górny róg",
+    "ovl_lol_pos_r": "Prawa strona (środek)",
+    "ovl_lol_pos_l": "Lewa strona (środek)",
+    "ovl_lol_preview_btn": "Pokaż podgląd (League)",
+    "ovl_lol_preview_toast_msg": "Timery czarów pojawiają się teraz na ekranie – śmiało kliknij jakiś czar."
   }
 }

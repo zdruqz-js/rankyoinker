@@ -44,6 +44,18 @@ jobs:
             Invoke-WebRequest "https://media.valorant-api.com/competitivetiers/$tiers/$t/smallicon.png" -OutFile "$d/rank$t.png"
           }
           Invoke-WebRequest "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/listviewicon.png" -OutFile "$d/ascent.png"
+          # League-Spell-Timer (2.7.2-dev1): Champions + Summoner Spells von CommunityDragon (will einen Browser-User-Agent)
+          $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          $champs = @{ darius = 122; leesin = 64; ahri = 103; jinx = 222; thresh = 412 }
+          foreach ($k in $champs.Keys) {
+            Invoke-WebRequest -UserAgent $ua "https://cdn.communitydragon.org/latest/champion/$($champs[$k])/square" -OutFile "$d/lol-$k.png"
+          }
+          $sp = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/data/spells/icons2d"
+          $spells = @{ flash = "summoner_flash.png"; teleport = "summoner_teleport_new.png"; smite = "summoner_smite.png"
+                       ignite = "summonerignite.png"; heal = "summoner_heal.png"; exhaust = "summoner_exhaust.png" }
+          foreach ($k in $spells.Keys) {
+            Invoke-WebRequest -UserAgent $ua "$sp/$($spells[$k])" -OutFile "$d/sp-$k.png"
+          }
 
       - name: Panels als PNG zeichnen
         shell: pwsh

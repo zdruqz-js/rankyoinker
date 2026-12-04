@@ -6,13 +6,14 @@ VALORANT laeuft (und fuer die Vorschau in den Einstellungen):
 Eigener Prozess, damit ein Fehler hier nie den Dienst mitreisst. Nur Windows-Bordmittel
 ueber ctypes (user32/gdi32/gdiplus) - das eingebettete Python hat kein tkinter.
 
-Drei Fenster, alle oben (topmost), keins nimmt VALORANT den Fokus:
+Vier Fenster, alle oben (topmost), keins nimmt dem Spiel den Fokus:
 - Agentenauswahl: Raenge, Peak und Partys (oben rechts bzw. links)
 - Spielertabelle: alle Spieler mit Rang, solange die Taste gehalten wird (Standard Tab,
   wie das Scoreboard im Spiel)
 - Karte unten rechts: Ergebnis nach dem Match (Note, K/D/A, RR) und die Instalock-Frage
-Die beiden Panels lassen Klicks durch (WS_EX_TRANSPARENT), nur die Karte ist klickbar.
-Zu sehen nur, solange VALORANT vorne ist; im exklusiven Vollbild gar nicht.
+- League of Legends (seit 2.7.2-dev1): Summoner Spells der Gegner, Klick startet den Cooldown
+Die beiden Panels lassen Klicks durch (WS_EX_TRANSPARENT), Karte und League-Fenster sind klickbar.
+Zu sehen nur, solange das jeweilige Spiel vorne ist; im exklusiven Vollbild gar nicht.
 
 Daten holt es alle 0,4-1,2 s beim Dienst (GET /api/ovl/state, Token aus der cfg),
 Klicks gehen an POST /api/ovl/action. Gezeichnet wird mit GDI+ in eine 32-Bit-Bitmap
@@ -86,6 +87,8 @@ FONTS = {
     "form": ("semibold", 9.5),
     # Urteil unter dem VS-Balken ("Deutlicher Vorteil ..."): halbfett wie .tverdict im Overlay (bis 2.5.6-dev1 "small")
     "verdict": ("semibold", 11.5),
+    # League-Spell-Timer: Restzeit auf dem Spell-Symbol
+    "cd": ("black", 12.5), "cdsm": ("display", 10.5),
 }
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 # Laufweite wie auf der Website (letter-spacing in em, negativ = enger). GDI+ kennt weder Laufweite
@@ -130,6 +133,7 @@ FALLBACK = {
     "style_tag_trader": "Trader", "style_tag_lowutil": "Little utility",
     "style_ovl_def": "DEF", "style_ovl_atk": "ATK", "style_ovl_push": "Pushes", "style_ovl_shield": "+ shield",
     "style_ovl_games": "{n}× map", "style_ovl_nodata": "No matches on this map yet", "style_ovl_plants": "Plants {list}",
+    "lol_ovl_title": "SPELLS", "lol_ovl_hint": "Click = spell used",
 }
 
 
@@ -652,6 +656,146 @@ def layout_board(m, ctx, data):
     return _panel(m, ctx, data, False)
 
 
+# ============================ League: Summoner-Spell-Timer (2.7.2-dev1) ============================
+# Gegner untereinander, je Champion + zwei Spells. Klick auf einen Spell = "gerade benutzt" -> der Dienst
+# merkt sich, wann (in Spielzeit) er wieder da ist. Hier wird nur angezeigt und weitergezaehlt.
+LOL_SH = 10            # Schattenrand (klein - jeder halbdurchsichtige Pixel faengt Klicks ab)
+LOL_PAD = 7
+LOL_IC = 30            # Champion- und Spell-Symbol
+LOL_GAP_C = 6          # Abstand Champion -> erster Spell
+LOL_GAP_S = 4          # Abstand zwischen den Spells
+LOL_ROW_GAP = 5
+LOL_RADIUS = 12
+LOL_UP_SHOW = 8.0      # so lange leuchtet ein Spell gruen, wenn er wieder da ist (Spielsekunden)
+LOL_LOCAL_HOLD = 3.0   # eigener Klick gilt sofort, bis der Dienst ihn sicher kennt (Sekunden)
+LOL_EXE = "league of legends.exe"
+
+
+def lol_gt(lol, now=None):
+    """Aktuelle Spielzeit: letzter Wert vom Dienst + seitdem vergangene Zeit (hoechstens 3 s weiter,
+    falls das Spiel pausiert oder der Dienst haengt)."""
+    now = time.time() if now is None else now
+    try:
+        base, at = float(lol.get("gameTime") or 0.0), float(lol.get("at") or now)
+    except (TypeError, ValueError):
+        return 0.0
+    return base + min(3.0, max(0.0, now - at))
+
+
+def lol_fmt(sec):
+    s = int(math.ceil(sec))
+    return "%d:%02d" % (s // 60, s % 60) if s >= 60 else str(s)
+
+
+def lol_model(lol, gt, local, hover, now=None):
+    """Was gezeichnet wird - aendert sich hoechstens einmal je Sekunde (ganze Restsekunden), damit nicht
+    bei jedem Timer-Takt neu gezeichnet wird."""
+    now = time.time() if now is None else now
+    rows = []
+    for i, e in enumerate((lol.get("enemies") or [])[:10]):
+        sps = []
+        for sp in (e.get("spells") or [])[:2]:
+            slot = sp.get("slot")
+            end = sp.get("end")
+            lk = (lol.get("id"), e.get("key"), slot)
+            if lk in local and now - local[lk][1] < LOL_LOCAL_HOLD:
+                end = local[lk][0]
+            state, txt, frac = "ready", "", 0.0
+            if isinstance(end, (int, float)) and not isinstance(end, bool):
+                rem = end - gt
+                if rem > 0:
+                    whole = math.ceil(rem)
+                    cd = sp.get("cd") if isinstance(sp.get("cd"), (int, float)) and sp.get("cd") > 0 else whole
+                    state, txt, frac = "cd", lol_fmt(rem), round(min(1.0, whole / float(cd)), 3)
+                elif rem > -LOL_UP_SHOW:
+                    state = "up"
+            hit = "sp:%d:%s" % (i, slot)
+            sps.append({"img": sp.get("img"), "letter": (sp.get("name") or "?")[:1].upper(), "state": state,
+                        "txt": txt, "frac": frac, "click": bool(sp.get("cd")), "hit": hit, "hover": hover == hit})
+        ra = e.get("respawnAt")
+        dead = bool(e.get("dead"))
+        dead_txt = ""
+        if dead and isinstance(ra, (int, float)):
+            dead = ra - gt > 0
+            dead_txt = str(int(math.ceil(ra - gt))) if dead else ""
+        rows.append({"img": e.get("img"), "letter": (e.get("champ") or "?")[:1].upper(), "level": e.get("level"),
+                     "dead": dead, "deadTxt": dead_txt, "spells": sps})
+    return {"rows": rows, "preview": bool(lol.get("preview"))}
+
+
+def _lol_icon(ops, m, x, y, img, letter, dim=False):
+    s = LOL_IC
+    ops.add("fill", x, y, s, s, 8, COL["tile"], 255)
+    if img:
+        ops.add("image", x, y, s, s, img, 8, 120 if dim else 255, True)
+    else:
+        ops.add("text", x, y, s, s, letter, "name", COL["text3"], 255, "c", False)
+
+
+def _lol_center_text(ops, x, y, w, h, text, key, color):
+    ops.add("text", x + 1, y + 1, w, h, text, key, COL["black"], 200, "c", False)     # Schatten fuer Lesbarkeit
+    ops.add("text", x, y, w, h, text, key, color, 255, "c", False)
+
+
+def layout_lol(m, ctx, model):
+    strings, lang = ctx["strings"], ctx.get("lang")
+    ops, inner = Ops(), Ops()
+    title = upper(tr(strings, "lol_ovl_title"), lang)
+    tw = tracked_width(m, title, "eyebrow") + 12
+    iw = LOL_IC * 3 + LOL_GAP_C + LOL_GAP_S
+    w = max(iw, int(math.ceil(tw)) + 2) + 2 * LOL_PAD
+    x0, y0 = LOL_SH, LOL_SH
+    x = x0 + LOL_PAD
+    y = y0 + LOL_PAD - 2
+    _eyebrow(inner, m, x + 1, y - 1, title)
+    y += 20
+    cx = x + (w - 2 * LOL_PAD - iw) / 2.0
+    for r in model.get("rows") or []:
+        _lol_icon(inner, m, cx, y, r.get("img"), r.get("letter"), dim=r.get("dead"))
+        if r.get("dead"):
+            inner.add("fill", cx, y, LOL_IC, LOL_IC, 8, COL["black"], 110)
+            if r.get("deadTxt"):
+                _lol_center_text(inner, cx, y, LOL_IC, LOL_IC, r["deadTxt"], "cdsm", COL["loss"])
+        inner.add("stroke", cx, y, LOL_IC, LOL_IC, 8, COL["white"], 26, 1.0)
+        if r.get("level") and not r.get("dead"):
+            lv = str(r["level"])
+            bw = max(13, m(lv, "delta") + 6)
+            inner.add("fill", cx + LOL_IC - bw + 2, y + LOL_IC - 11, bw, 13, 6.5, COL["bg"], 235)
+            inner.add("text", cx + LOL_IC - bw + 2, y + LOL_IC - 11, bw, 13, lv, "delta", COL["text2"], 255, "c", False)
+        for k, sp in enumerate(r.get("spells") or []):
+            sx = cx + LOL_IC + LOL_GAP_C + k * (LOL_IC + LOL_GAP_S)
+            _lol_icon(inner, m, sx, y, sp.get("img"), sp.get("letter"))
+            st = sp.get("state")
+            if st == "cd":
+                inner.add("fill", sx, y, LOL_IC, LOL_IC, 8, COL["black"], 95)
+                inner.add("pie", sx, y, LOL_IC, LOL_IC, 8, sp.get("frac") or 0.0, COL["black"], 120)
+                txt = sp.get("txt") or ""
+                _lol_center_text(inner, sx, y, LOL_IC, LOL_IC, txt, "cd" if len(txt) <= 2 else "cdsm", COL["text"])
+            if st == "up":
+                inner.add("glow", sx - 8, y - 8, LOL_IC + 16, LOL_IC + 16, COL["win"], 90)
+                inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["win"], 255, 2.0)
+            elif sp.get("hover"):
+                inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["accent2"], 220, 1.5)
+            else:
+                inner.add("stroke", sx, y, LOL_IC, LOL_IC, 8, COL["white"], 26, 1.0)
+            if sp.get("click"):
+                inner.hit(sp["hit"], sx, y, LOL_IC, LOL_IC)
+        y += LOL_IC + LOL_ROW_GAP
+    if model.get("preview"):
+        inner.add("text", x, y, w - 2 * LOL_PAD, 30, tr(strings, "lol_ovl_hint"), "small", COL["text2"], 255, "c", True)
+        y += 32
+    h = (y - y0) - LOL_ROW_GAP + LOL_PAD
+    ops.add("shadow", x0, y0, w, h, LOL_RADIUS, LOL_SH - 2, 120)
+    ops.add("fill", x0, y0, w, h, LOL_RADIUS, COL["bg"], BG_ALPHA)
+    ops.add("vgrad", x0, y0, w, h, LOL_RADIUS, COL["white"], 10, COL["white"], 2)
+    ops.add("stroke", x0, y0, w, h, LOL_RADIUS, COL["white"], 30, 1.0)
+    ops.add("line", x0 + LOL_RADIUS, y0 + 0.6, x0 + w - LOL_RADIUS, y0 + 0.6, COL["white"], 40, 1.0)
+    ops.items.extend(inner.items)
+    ops.hits = inner.hits
+    ops.w, ops.h = w + 2 * LOL_SH, h + 2 * LOL_SH
+    return ops
+
+
 def _close_btn(ops, x, y, hover):
     ops.add("fill", x, y, 26, 26, 13, COL["black"] if not hover else COL["white"], 120 if not hover else 30)
     ops.add("stroke", x, y, 26, 26, 13, COL["white"], 30, 1.0)
@@ -1082,6 +1226,7 @@ def _prototypes(user32, gdi32, kernel32, gdip):
             ("GdipFillPath", [vp, vp, vp]),
             ("GdipDrawPath", [vp, vp, vp]),
             ("GdipDrawLine", [vp, vp, f, f, f, f]),
+            ("GdipFillPie", [vp, vp, f, f, f, f, f, f]),
             ("GdipSetClipPath", [vp, vp, i]),
             ("GdipLoadImageFromFile", [ctypes.c_wchar_p, P(vp)]),
             ("GdipGetImageWidth", [vp, P(ui)]),
@@ -1638,6 +1783,24 @@ class Gdi:
             if attrs.value:
                 gd.GdipDisposeImageAttributes(attrs)
             gd.GdipRestoreGraphics(g, state)
+        elif kind == "pie":
+            # Cooldown-Wischer wie im Spiel: der noch fehlende Teil (frac) ist abgedunkelt, im Uhrzeigersinn
+            _, x, y, w, h, r, frac, color, alpha = it
+            if frac <= 0 or w <= 0 or h <= 0:
+                return
+            state = ctypes.c_uint()
+            gd.GdipSaveGraphics(g, ctypes.byref(state))
+            clip = self._rrect(x, y, w, h, r)
+            gd.GdipSetClipPath(g, clip, 1)
+            gd.GdipDeletePath(clip)
+            brush = ctypes.c_void_p()
+            gd.GdipCreateSolidFill(_argb(color, alpha), ctypes.byref(brush))
+            rad = max(w, h) * 0.75
+            cx, cy = x + w / 2.0, y + h / 2.0
+            frac = min(1.0, float(frac))
+            gd.GdipFillPie(g, brush, cx - rad, cy - rad, 2 * rad, 2 * rad, -90.0 + 360.0 * (1.0 - frac), 360.0 * frac)
+            gd.GdipDeleteBrush(brush)
+            gd.GdipRestoreGraphics(g, state)
         elif kind == "clip":
             _, x, y, w, h, r = it
             state = ctypes.c_uint()
@@ -1810,7 +1973,8 @@ class App:
         self.hand = u.LoadCursorW(None, ctypes.c_void_p(32649))      # IDC_HAND
         self.wins = {"pregame": OverlayWindow(self, "pregame", True),
                      "board": OverlayWindow(self, "board", True),
-                     "card": OverlayWindow(self, "card", False)}
+                     "card": OverlayWindow(self, "card", False),
+                     "lol": OverlayWindow(self, "lol", False)}
         self.main = self.wins["card"].hwnd
         self.state, self._raw, self._lock = {}, None, threading.Lock()
         self.sigs = {}
@@ -1818,7 +1982,10 @@ class App:
         self._mon = {"at": 0.0, "key": None, "val": None}
         self.shown = {}                 # Ergebnis-ID -> sichtbare Sekunden
         self.dismissed = set()          # ("result"|"ask", id) - hier schon weggeklickt
-        self.fg = {"hwnd": None, "valorant": False}
+        self.fg = {"hwnd": None, "exe": ""}
+        self.lui = {"hover": None, "pressed": None, "tracking": False}     # Maus ueber dem League-Fenster
+        self.lol_local = {}             # (Match, Gegner, Slot) -> (Ende in Spielzeit oder None, Klickzeit)
+        self.lol_shown, self.lol_keyprev = True, False                       # Anzeige "Taste schaltet"
         self.forced = False             # Test: Fenster ohne VALORANT zeigen
         self.force_board = True         # Test: bei forced die Tabelle auch ohne Taste zeigen
         self.key_sim = None             # Test: Tabellen-Taste (None = echte Tastatur)
@@ -1847,7 +2014,7 @@ class App:
                     self.set_state(data if isinstance(data, dict) else {}, raw)
                 st = self.state
                 busy = bool(st.get("preview") or st.get("pregame") or st.get("board")
-                            or st.get("result") or st.get("ask"))
+                            or st.get("result") or st.get("ask") or st.get("lol"))
             except Exception:
                 fails += 1
                 if fails == 3:
@@ -1896,15 +2063,24 @@ class App:
             k.CloseHandle(h)
         return ""
 
-    def valorant_front(self):
+    def front_exe(self):
+        """Programm des Vordergrund-Fensters (klein geschrieben), "" wenn minimiert/unbekannt."""
         hwnd = self.gdi.user32.GetForegroundWindow()
         if hwnd != self.fg["hwnd"]:
-            self.fg = {"hwnd": hwnd, "valorant": bool(hwnd) and self._exe_of(hwnd) == VALORANT_EXE}
-        return self.fg["valorant"] and not self.gdi.user32.IsIconic(hwnd)
+            self.fg = {"hwnd": hwnd, "exe": self._exe_of(hwnd) if hwnd else ""}
+        if not self.fg["exe"] or self.gdi.user32.IsIconic(hwnd):
+            return ""
+        return self.fg["exe"]
+
+    def valorant_front(self):
+        return self.front_exe() == VALORANT_EXE
+
+    def lol_front(self):
+        return self.front_exe() == LOL_EXE
 
     def monitor(self):
         u = self.gdi.user32
-        hwnd = self.fg["hwnd"] if self.fg["valorant"] else u.GetForegroundWindow()
+        hwnd = self.fg["hwnd"] if self.fg["exe"] in (VALORANT_EXE, LOL_EXE) else u.GetForegroundWindow()
         size = (self.state.get("settings") or {}).get("size")
         now = time.time()
         if self._mon["key"] == (hwnd, size) and now - self._mon["at"] < 1.0:
@@ -1918,7 +2094,7 @@ class App:
         # wie das Spiel selbst: auf 1440p/4K ohne Windows-Skalierung mitwachsen
         base = max(_monitor_dpi(hmon) / 96.0, min(2.0, mon_h / 1080.0))
         val = {"mon": (r.left, r.top, r.right, r.bottom), "work": (wk.left, wk.top, wk.right, wk.bottom),
-               "scale": round(base * SIZES.get(size, 1.0), 3)}
+               "scale": round(base * SIZES.get(size, 1.0), 3), "base": base}
         self._mon = {"at": now, "key": (hwnd, size), "val": val}
         return val
 
@@ -1932,8 +2108,14 @@ class App:
         left, top, right, bottom = mon["mon"]
         wl, wt, wr, wb = mon["work"]
         sc = mon["scale"]
-        side = (self.state.get("settings") or {}).get("side") or "right"
+        settings = self.state.get("settings") or {}
+        side = settings.get("side") or "right"
         margin = int(round(6 * sc))
+        if name == "lol":
+            # direkt am Rand (der Schattenrand haelt Abstand), oben unter der Leiste mit KDA/CS/Spielzeit
+            pos = settings.get("lolPos") or "tr"
+            x = left if pos in ("tl", "l") else right - w
+            return x, top + int((bottom - top) * (0.045 if pos in ("tr", "tl") else 0.30))
         if name == "card":
             return wr - w - margin, wb - h - margin
         x = (left + margin) if side == "left" else (right - w - margin)
@@ -1984,10 +2166,20 @@ class App:
         settings = st.get("settings") or {}
         preview = st.get("preview")
         front = self.forced or bool(preview) or self.valorant_front()
-        mon = self.monitor() if front else None
+        lol = st.get("lol")
+        lol_front = bool(lol) and (self.forced or preview == "lol" or self.lol_front())
+        mon = self.monitor() if (front or lol_front) else None
         m = self.gdi.measure
-        ctx = self.ctx() if front else None
-        want = {"pregame": False, "board": False, "card": False}
+        ctx = self.ctx() if (front or lol_front) else None
+        want = {"pregame": False, "board": False, "card": False, "lol": False}
+        if lol_front and self.lol_visible(settings, preview):
+            want["lol"] = True
+            now = time.time()
+            self.lol_local = {k: v for k, v in self.lol_local.items() if now - v[1] < LOL_LOCAL_HOLD}
+            model = lol_model(lol, lol_gt(lol, now), self.lol_local, self.lui["hover"], now)
+            mon_l = dict(mon, scale=round(mon["base"] * SIZES.get(settings.get("lolSize"), 1.0), 3))
+            self.paint("lol", lambda: layout_lol(m, ctx, model),
+                       json.dumps([model, st.get("lang")], sort_keys=True, default=str), mon_l)
         if front:
             pre = st.get("pregame")
             if pre:
@@ -2032,6 +2224,69 @@ class App:
                 win.hide()
         if not want["card"]:
             self.ui.update(hover=None, pressed=None, inside=False)
+        if not want["lol"]:
+            self.lui.update(hover=None, pressed=None)
+
+    def lol_visible(self, settings, preview):
+        """Immer / solange die Taste gehalten wird / Taste schaltet an und aus (Einstellung lolShow)."""
+        if preview == "lol" or (self.forced and self.force_board):
+            return True
+        mode = settings.get("lolShow") or "always"
+        if mode not in ("hold", "toggle"):
+            return True
+        if self.key_sim is not None:
+            down = self.key_sim
+        else:
+            vk = KEYS.get(settings.get("lolKey") or "tab", 0x09)
+            down = bool(self.gdi.user32.GetAsyncKeyState(vk) & 0x8000)
+            if vk == 0x09 and self.gdi.user32.GetAsyncKeyState(0x12) & 0x8000:
+                down = False                                               # Alt+Tab
+        if mode == "hold":
+            return down or self.lui["pressed"] is not None
+        if down and not self.lol_keyprev:
+            self.lol_shown = not self.lol_shown
+        self.lol_keyprev = down
+        return self.lol_shown
+
+    # ---- Klicks im League-Fenster ----
+    def _lol_hit(self, lparam):
+        win = self.wins["lol"]
+        if not win.ops:
+            return None
+        x = ctypes.c_short(lparam & 0xFFFF).value
+        y = ctypes.c_short((lparam >> 16) & 0xFFFF).value
+        return win.ops.hit_test(x / win.scale, y / win.scale)
+
+    def lol_click(self, name, right=False):
+        """Links: Spell benutzt -> Cooldown starten (laeuft er schon: zuruecksetzen). Rechts: zuruecksetzen."""
+        lol = self.state.get("lol")
+        if not lol or not name or not name.startswith("sp:"):
+            return
+        try:
+            _, i, slot = name.split(":")
+            i, slot = int(i), int(slot)
+            e = (lol.get("enemies") or [])[i]
+        except (ValueError, IndexError):
+            return
+        sp = next((x for x in (e.get("spells") or []) if x.get("slot") == slot), None)
+        if not sp:
+            return
+        now = time.time()
+        gt = lol_gt(lol, now)
+        lk = (lol.get("id"), e.get("key"), slot)
+        end = sp.get("end")
+        if lk in self.lol_local and now - self.lol_local[lk][1] < LOL_LOCAL_HOLD:
+            end = self.lol_local[lk][0]
+        running = isinstance(end, (int, float)) and end > gt
+        if right or running:
+            new = None
+        elif sp.get("cd"):
+            new = round(gt + float(sp["cd"]), 2)
+        else:
+            return
+        self.lol_local[lk] = (new, now)
+        self.action({"action": "lolspell", "id": lol.get("id"), "key": e.get("key"), "slot": slot, "end": new})
+        self.refresh()
 
     # ---- Maus auf der Karte ----
     def _card_hit(self, lparam):
@@ -2080,6 +2335,38 @@ class App:
                 self.last_tick = now
                 self.refresh(dt)
                 return 0
+            if hwnd == self.wins["lol"].hwnd:
+                lui = self.lui
+                if msg == 0x0200:                   # WM_MOUSEMOVE
+                    h = self._lol_hit(lparam)
+                    if not lui["tracking"]:
+                        tme = _TRACKMOUSEEVENT(ctypes.sizeof(_TRACKMOUSEEVENT), 0x2, hwnd, 0)    # TME_LEAVE
+                        u.TrackMouseEvent(ctypes.byref(tme))
+                        lui["tracking"] = True
+                    if h != lui["hover"]:
+                        lui["hover"] = h
+                        self.refresh()
+                    return 0
+                if msg == 0x02A3:                   # WM_MOUSELEAVE
+                    lui["tracking"] = False
+                    if lui["hover"] or lui["pressed"]:
+                        lui.update(hover=None, pressed=None)
+                        self.refresh()
+                    return 0
+                if msg == 0x0020 and lui["hover"]:  # WM_SETCURSOR
+                    u.SetCursor(self.hand)
+                    return 1
+                if msg in (0x0201, 0x0204):         # WM_LBUTTONDOWN / WM_RBUTTONDOWN
+                    lui["pressed"] = self._lol_hit(lparam)
+                    return 0
+                if msg in (0x0202, 0x0205):         # WM_LBUTTONUP / WM_RBUTTONUP
+                    h = self._lol_hit(lparam)
+                    pressed, lui["pressed"] = lui["pressed"], None
+                    if h and h == pressed:
+                        self.lol_click(h, right=(msg == 0x0205))
+                    return 0
+                if msg in (0x0203, 0x0206):         # Doppelklick zaehlt wie ein zweiter Klick
+                    return 0
             if hwnd == self.main:
                 if msg == 0x0200:                   # WM_MOUSEMOVE
                     h = self._card_hit(lparam)
@@ -2175,6 +2462,12 @@ def render_test(state_path, out_dir):
             ("card", lambda: layout_card(m, ctx, st["result"], st["ask"], {"hover": "yes", "skip": True})),
             ("card-result", lambda: layout_card(m, ctx, st["result"], None, {"hover": "open", "frac": 0.6})),
             ("card-ask", lambda: layout_card(m, ctx, None, st["ask"], {"hover": None, "skip": False}))]
+    lol = _test_lol(st)
+    if lol:
+        gt = lol_gt(lol)
+        jobs += [("lol", lambda: layout_lol(m, ctx, lol_model(lol, gt, {}, None))),
+                 ("lol-hover", lambda: layout_lol(m, ctx, lol_model(lol, gt, {}, "sp:3:1"))),
+                 ("lol-preview", lambda: layout_lol(m, ctx, dict(lol_model(lol, gt, {}, None), preview=True)))]
     for name, fn in jobs:
         for scale in (1.0, 1.5):
             ops = fn()
@@ -2187,11 +2480,20 @@ def render_test(state_path, out_dir):
         for name, fn in (("pregame", lambda: layout_pregame(m, ctx2, lst.get("pregame") or st["pregame"])),
                          ("board", lambda: layout_board(m, ctx2, lst.get("board") or board)),
                          ("card", lambda: layout_card(m, ctx2, lst.get("result") or st["result"],
-                                                      lst.get("ask") or st["ask"], {"hover": None, "skip": False}))):
+                                                      lst.get("ask") or st["ask"], {"hover": None, "skip": False})),
+                         ("lol", lambda: layout_lol(m, ctx2, lol_model(lol, lol_gt(lol), {}, None)) if lol else None)):
+            if name == "lol" and not lol:
+                continue
             gdi.free(gdi.render(fn(), 1.0, os.path.join(out_dir, "%s-%s.png" % (name, lang))))
             if lang == "en":                    # fuer englische Schaubilder (README, Website) auch scharf
                 gdi.free(gdi.render(fn(), 1.5, os.path.join(out_dir, "%s-%s@1.5x.png" % (name, lang))))
     return 0
+
+
+def _test_lol(st):
+    """League-Testdaten mit "jetzt" als Abfragezeit (die Datei hat at = 0)."""
+    lol = st.get("lol")
+    return dict(lol, at=time.time()) if lol else None
 
 
 def text_test(gdi, m, ctx, board, out_dir):
@@ -2334,6 +2636,19 @@ def smoke_test(state_path, out_dir):
             app._wndproc(app.main, 0x0202, 0, lp(name))
             report["hover_" + name] = hover
     pump(1.0)
+    # League-Fenster (2.7.2-dev1): Hover + Klick auf einen Spell -> Aktion "lolspell" an den Dienst
+    lwin = app.wins["lol"]
+    lhits = {h[0]: h for h in (lwin.ops.hits if lwin.ops else [])}
+    report["lolHits"] = sorted(lhits)
+    if lhits:
+        _, x, y, w, h = lhits[sorted(lhits)[0]]
+        lpar = (int((y + h / 2.0) * lwin.scale) << 16) | (int((x + w / 2.0) * lwin.scale) & 0xFFFF)
+        app._wndproc(lwin.hwnd, 0x0200, 0, lpar)
+        report["lolHover"] = app.lui["hover"]
+        app._wndproc(lwin.hwnd, 0x0201, 0, lpar)
+        app._wndproc(lwin.hwnd, 0x0202, 0, lpar)
+        pump(1.0)
+        app.gdi.screenshot(os.path.join(out_dir, "desktop-lol-click.png"))
     # Tab-Tabelle: unsichtbar vorgezeichnet, Tab blendet nur ein (2.5.7) - Zeiten messen
     bwin = app.wins["board"]
     app.force_board, app.key_sim = False, False
@@ -2382,6 +2697,7 @@ def smoke_test(state_path, out_dir):
     ok = (report["httpState"] and all(shown.values()) and app.errors == 0
           and {"yes", "no", "skip", "close", "open"} <= set(hits) and report.get("hover_yes") == "yes"
           and want_action in actions
+          and (not st.get("lol") or any(a.get("action") == "lolspell" for a in actions))
           and bt["hiddenAfterRelease"] and bt["prepainted"] and bt["shownOnKey"] and bt["hiddenAgain"])
     return 0 if ok else 2
 

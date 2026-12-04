@@ -7206,10 +7206,14 @@ OVL_FILE = os.path.join(BASE, "game_overlay.py")
 OVL_CFG = os.path.join(DATA_DIR, "game-overlay.json")
 OVL_ERR = os.path.join(DATA_DIR, "game-overlay-error.txt")
 OVL_DEFAULTS = {"on": True, "pregame": True, "board": True, "result": True,
-                "key": "tab", "side": "right", "size": "m"}
-OVL_BOOLS = ("on", "pregame", "board", "result")
-OVL_CHOICES = {"key": ("tab", "capslock", "f1", "f2", "f3", "f4", "x1", "x2"),
-               "side": ("right", "left"), "size": ("s", "m", "l")}
+                "key": "tab", "side": "right", "size": "m",
+                # League: Summoner-Spell-Timer der Gegner (2.7.2-dev1), unabhaengig vom VALORANT-Schalter "on"
+                "lol": True, "lolShow": "always", "lolKey": "tab", "lolPos": "tr", "lolSize": "m"}
+OVL_BOOLS = ("on", "pregame", "board", "result", "lol")
+OVL_KEYS = ("tab", "capslock", "f1", "f2", "f3", "f4", "x1", "x2")
+OVL_CHOICES = {"key": OVL_KEYS, "side": ("right", "left"), "size": ("s", "m", "l"),
+               "lolShow": ("always", "hold", "toggle"), "lolKey": OVL_KEYS, "lolPos": ("tr", "tl", "r", "l"),
+               "lolSize": ("s", "m", "l")}
 OVL_ALIVE = 5.0             # so frisch muss die letzte Abfrage des Overlays sein
 OVL_STOP_GRACE = 8.0        # ein tasklist-Aussetzer beendet das Overlay nicht gleich
 OVL_CRASHES = 3             # Abstuerze je 10 Minuten, danach kein neuer Start
@@ -7229,7 +7233,7 @@ _OVL_STRING_KEYS = (
     "style_tag_anchor", "style_tag_anchor_mid", "style_tag_lane", "style_tag_entry", "style_tag_firstdeath",
     "style_tag_passive", "style_tag_lurker", "style_tag_pusher", "style_tag_clutch", "style_tag_trader",
     "style_tag_lowutil", "style_ovl_def", "style_ovl_atk", "style_ovl_push", "style_ovl_shield", "style_ovl_games",
-    "style_ovl_nodata", "style_ovl_plants")
+    "style_ovl_nodata", "style_ovl_plants", "lol_ovl_title", "lol_ovl_hint")
 # Modus-Namen bleiben Englisch (wie im Overlay)
 _OVL_QUEUES = {"competitive": "Competitive", "unrated": "Unrated", "swiftplay": "Swiftplay",
                "spikerush": "Spike Rush", "deathmatch": "Deathmatch", "ggteam": "Escalation",
@@ -7240,7 +7244,7 @@ _OVL_QUEUES = {"competitive": "Competitive", "unrated": "Unrated", "swiftplay": 
                "fortcollins": "Premier"}
 
 _ovl = {"proc": None, "token": secrets.token_urlsafe(24), "seen": 0.0, "crashes": [], "stopAt": 0.0,
-        "stopping": False, "previewAt": 0.0, "dismissed": None, "askHidden": None}
+        "stopping": False, "previewAt": 0.0, "previewLolAt": 0.0, "dismissed": None, "askHidden": None}
 _ovl_wake = threading.Event()
 _ovl_cfg_cache = {"mtime": None, "data": dict(OVL_DEFAULTS)}
 _ovl_str_cache = {}
@@ -7291,7 +7295,7 @@ def set_ovl_settings(body, local=True):
         except _FileBusy:
             return _config_busy()
         cur = _ovl_settings_from(data)
-        was_on = cur["on"]
+        was_on, lol_was_on = cur["on"], cur["lol"]
         for k in OVL_BOOLS:
             if isinstance(body.get(k), bool):
                 cur[k] = body[k]
@@ -7303,6 +7307,8 @@ def set_ovl_settings(body, local=True):
     _ovl_cfg_cache["mtime"] = None
     if was_on and not cur["on"]:
         record_feature("game_overlay_off")
+    if lol_was_on and not cur["lol"]:
+        record_feature("lol_overlay_off")
     _ovl_wake.set()
     return {"ok": True, "settings": cur}
 
@@ -7978,14 +7984,21 @@ def _ovl_preview_data(step, strings):
             "ask": {"id": pid, "name": agent, "img": rows[0]["agentImg"], "skipN": IL_FREE_SKIP}}
 
 
-def ovl_preview(local=True):
+def ovl_preview(local=True, game=None):
     if not local:
         return {"ok": False, "error": "Nur am PC selbst möglich."}
     if not ovl_available():
         return {"ok": False, "error": "unavailable"}
+    _ovl["crashes"] = []                    # bewusst ausprobiert -> wieder starten duerfen
+    if game == "lol":
+        _ovl["previewAt"] = 0.0
+        _lol_ovl_preview_start()
+        _ovl_wake.set()
+        record_feature("lol_overlay_preview")
+        return {"ok": True, "seconds": int(LOL_OVL_PREVIEW)}
     _vapi_ensure()
     _ovl["previewAt"] = time.time()
-    _ovl["crashes"] = []                    # bewusst ausprobiert -> wieder starten duerfen
+    _ovl["previewLolAt"] = 0.0
     _ovl_wake.set()
     record_feature("game_overlay_preview")
     return {"ok": True, "seconds": int(sum(d for _, d in OVL_PREVIEW))}
@@ -8000,12 +8013,21 @@ def ovl_state():
     strings = _ovl_strings(lang)
     _vapi_ensure()
     out = {"ok": True, "v": 1, "settings": s, "lang": lang, "strings": strings, "phase": _game["state"],
-           "preview": None, "pregame": None, "board": None, "result": None, "ask": None}
+           "preview": None, "pregame": None, "board": None, "result": None, "ask": None, "lol": None}
+    if now - _ovl["previewLolAt"] < LOL_OVL_PREVIEW:
+        out["preview"] = "lol"
+        out["lol"] = _lol_ovl_preview_data(now)
+        return out
     step = _ovl_preview_step(now)
     if step:
         out["preview"] = step
         out.update(_ovl_preview_data(step, strings))
         return out
+    if s["lol"]:
+        try:
+            out["lol"] = lol_ovl_state()
+        except Exception as e:
+            report_error("lol-overlay", e)
     if not s["on"]:
         return out
     for key, want, fn in (("pregame", s["pregame"] and _game["state"] == "PREGAME", lambda: _ovl_pregame(strings)),
@@ -8038,6 +8060,8 @@ def ovl_action(body):
         elif body.get("kind") == "ask":
             _ovl["askHidden"] = body.get("id")
         return {"ok": True}
+    if act == "lolspell":
+        return lol_ovl_spell(body)
     if act == "open":
         _ovl["dismissed"] = str(body.get("id") or "")
         threading.Thread(target=open_overlay_in_browser, daemon=True).start()
@@ -8085,8 +8109,14 @@ def _ovl_tail_short(tail):
 def _ovl_should_run(now):
     if now - _ovl["previewAt"] < sum(d for _, d in OVL_PREVIEW) + 2:
         return True
+    if now - _ovl["previewLolAt"] < LOL_OVL_PREVIEW + 2:
+        return True
+    s = ovl_settings()
+    # League-Partie laeuft (Prozessliste, 2 s gemerkt) - Spell-Timer brauchen das Fenster
+    if s["lol"] and _image_running(LOL_GAME_PROC):
+        return True
     # Zustand vom _game_watcher (alle 5 s, prueft game_ready) - hier kein eigenes tasklist
-    return ovl_settings()["on"] and _game["state"] in ("MENUS", "PREGAME", "INGAME")
+    return s["on"] and _game["state"] in ("MENUS", "PREGAME", "INGAME")
 
 
 def _ovl_start(now):
@@ -12390,7 +12420,7 @@ def _lol_report_timeline(tl, idents, parts, my_team, me_pid):
 
 CHAMPION_SUMMARY_URL = ("https://raw.communitydragon.org/latest/plugins/"
                         "rcp-be-lol-game-data/global/default/v1/champion-summary.json")
-_lol_champs = {"ts": 0.0, "byName": {}, "byId": {}}
+_lol_champs = {"ts": 0.0, "byName": {}, "byId": {}, "byAlias": {}}
 
 
 def _lol_champion_catalog():
@@ -12408,17 +12438,20 @@ def _lol_champion_catalog():
             # Manche Einträge sind Spielmodus-Varianten desselben Namens (z. B.
             # Arena) mit einer zusätzlichen, viel grösseren ID — bei doppeltem
             # Namen gewinnt darum immer die kleinere (die "echte") ID.
-            by_name, display = {}, {}
+            by_name, display, by_alias = {}, {}, {}
             for c in j:
                 name, cid = c.get("name"), c.get("id")
                 if not name or not isinstance(cid, int) or cid < 0:
                     continue
+                alias = str(c.get("alias") or "").lower()
+                if alias and (alias not in by_alias or cid < by_alias[alias]):
+                    by_alias[alias] = cid      # "MonkeyKing" - unabhaengig von der Spielsprache
                 key = name.lower()
                 if key not in by_name or cid < by_name[key]:
                     by_name[key] = cid
                     display[key] = name        # Original-Schreibweise ("Kai'Sa", "Dr. Mundo", ...)
             by_id = {cid: display[key] for key, cid in by_name.items()}
-            _lol_champs.update({"byName": by_name, "byId": by_id, "ts": now})
+            _lol_champs.update({"byName": by_name, "byId": by_id, "byAlias": by_alias, "ts": now})
     except Exception:
         pass
     return _lol_champs
@@ -12575,6 +12608,259 @@ def lol_live_game():
     return {"ok": True, "players": out, "gold": active.get("currentGold"),
             "level": active.get("level"), "myMastery": lol_champion_mastery(my_champ_id),
             "arena": is_arena, "gameTime": stats.get("gameTime"), "gameMode": stats.get("gameMode")}
+
+
+# ---- Spiel-Overlay fuer League: Summoner-Spell-Timer der Gegner (2.7.2-dev1) ----
+# Wie bei Blitz: oben rechts die 5 Gegner mit ihren beiden Summoner Spells. Ein Klick auf einen
+# Spell startet dessen Cooldown (Flash gesehen -> klicken), das Overlay zaehlt herunter und zeigt,
+# wann er wieder da ist. Riot verraet den Einsatz eines Spells nirgends - der Klick ist die Quelle.
+# Daten: Live Client Data API (Port 2999, /allgamedata, hoechstens 1x je LOL_OVL_FETCH) - Gegner,
+# Spells, Items (Ionische Stiefel = Summoner Spell Haste) und die Spielzeit. Timer laufen in
+# SPIELZEIT (gameTime), nicht in Echtzeit; gespeichert hier im Dienst (ueberlebt einen
+# Overlay-Neustart), das Overlay rechnet die Spielzeit zwischen zwei Abfragen selbst weiter.
+# Nicht sichtbar: die Rune "Kosmische Einsicht" (+18 Haste) - die Live-API nennt bei anderen
+# Spielern nur Schluesselrune und Baeume. Timer mit dieser Rune laufen darum etwas zu lang.
+LOL_OVL_FETCH = 1.0             # so alt darf /allgamedata sein
+LOL_OVL_FAIL = 3.0              # nach einem Fehlschlag so lange nicht erneut fragen
+LOL_OVL_PREVIEW = 25.0          # Vorschau-Dauer (Sekunden)
+LOL_GAME_EXE = LOL_GAME_PROC
+# Summoner Spell Haste aus Items (Werte aus Data Dragon 16.23, Stand 2026-12-04)
+LOL_SSH_ITEMS = {3158: 10, 3171: 20, 223158: 10}
+# Interne Namen aus rawDisplayName ("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName") -> Spell-ID
+LOL_SPELL_KEYS = {"SummonerBoost": 1, "SummonerExhaust": 3, "SummonerFlash": 4, "SummonerHaste": 6,
+                  "SummonerHeal": 7, "SummonerSmite": 11, "SummonerTeleport": 12, "SummonerMana": 13,
+                  "SummonerDot": 14, "SummonerBarrier": 21, "SummonerSnowball": 32,
+                  "SummonerSnowURFSnowball_Mark": 39, "SummonerCherryHold": 2201, "SummonerCherryFlash": 2202}
+# Rueckfall ohne CommunityDragon (Sekunden, ohne Haste)
+LOL_SPELL_CD = {1: 240, 3: 240, 4: 300, 6: 240, 7: 240, 11: 90, 12: 300, 13: 240, 14: 180, 21: 180,
+                32: 80, 39: 80}
+# Smite: zwei Ladungen, der Datenwert (15 s) ist nur der Abstand zwischen zwei Einsaetzen
+LOL_SPELL_CD_FIX = {11: 90}
+LOL_POS_ORDER = {"TOP": 0, "JUNGLE": 1, "MIDDLE": 2, "BOTTOM": 3, "UTILITY": 4}
+LOL_SPELLS_URL = ("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/"
+                  "global/default/v1/summoner-spells.json")
+LOL_CD_ASSETS = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/"
+_lol_spells = {"ts": 0.0, "byId": {}, "busy": False}
+_lol_ovl = {"id": None, "timers": {}, "data": None, "ts": 0.0, "failAt": 0.0, "lastGt": None,
+            "preview": {}}
+_lol_ovl_lock = threading.Lock()
+
+
+def _lol_spell_catalog():
+    """id -> {name, cd, icon} aus CommunityDragon, einmal am Tag im Hintergrund."""
+    now = time.time()
+    if (now - _lol_spells["ts"] < 86400 and _lol_spells["byId"]) or _lol_spells["busy"]:
+        return _lol_spells["byId"]
+    if _lol_spells["byId"] and now - _lol_spells["ts"] < 600:
+        return _lol_spells["byId"]
+    _lol_spells["busy"] = True
+
+    def run():
+        try:
+            status, j = _http(LOL_SPELLS_URL, {"User-Agent": _IMG_UA}, timeout=10)
+            if status == 200 and isinstance(j, list):
+                out = {}
+                for sp in j:
+                    sid = sp.get("id")
+                    if not isinstance(sid, int) or sid <= 0 or sid >= 100000:
+                        continue
+                    path = str(sp.get("iconPath") or "")
+                    icon = (LOL_CD_ASSETS + re.sub(r"(?i)^/lol-game-data/assets/", "", path).lower()) if path else None
+                    cd = sp.get("cooldown")
+                    out[sid] = {"name": sp.get("name") or "", "icon": icon,
+                                "cd": float(cd) if isinstance(cd, (int, float)) and cd > 0 else None}
+                if out:
+                    _lol_spells["byId"] = out
+            _lol_spells["ts"] = time.time()
+        except Exception:
+            _lol_spells["ts"] = time.time() - 86400 + 600       # in 10 Minuten noch einmal
+        finally:
+            _lol_spells["busy"] = False
+
+    threading.Thread(target=run, daemon=True).start()
+    return _lol_spells["byId"]
+
+
+def _lol_spell_id(sp):
+    raw = str((sp or {}).get("rawDisplayName") or "")
+    m = re.search(r"SummonerSpell_(.+?)_DisplayName", raw)
+    key = m.group(1) if m else ""
+    if key in LOL_SPELL_KEYS:
+        return LOL_SPELL_KEYS[key]
+    if "Teleport" in key:            # S12_SummonerTeleportUpgrade ("Entfesselter Teleport")
+        return 12
+    if key.startswith("SummonerSmite"):
+        return 11
+    name = str((sp or {}).get("displayName") or "").strip().lower()
+    for sid, info in _lol_spell_catalog().items():
+        if name and (info.get("name") or "").lower() == name:
+            return sid
+    return None
+
+
+def _lol_spell_base_cd(sid):
+    if sid in LOL_SPELL_CD_FIX:
+        return float(LOL_SPELL_CD_FIX[sid])
+    info = _lol_spell_catalog().get(sid) or {}
+    return info.get("cd") or (float(LOL_SPELL_CD[sid]) if sid in LOL_SPELL_CD else None)
+
+
+def _lol_haste(items):
+    total = 0
+    for it in items or []:
+        try:
+            total += LOL_SSH_ITEMS.get(int(it.get("itemID")), 0)
+        except (TypeError, ValueError, AttributeError):
+            pass
+    return total
+
+
+def _lol_champ_img(raw_name, name):
+    cat = _lol_champion_catalog()
+    alias = re.sub(r"^game_character_displayname_", "", str(raw_name or ""), flags=re.I).lower()
+    cid = cat.get("byAlias", {}).get(alias) or cat["byName"].get(str(name or "").lower())
+    return _ovl_img("https://cdn.communitydragon.org/latest/champion/%d/square" % cid) if cid else None
+
+
+def _lol_spell_view(sid, haste, slot, end):
+    base = _lol_spell_base_cd(sid) if sid else None
+    info = _lol_spell_catalog().get(sid) or {}
+    return {"slot": slot, "id": sid, "name": info.get("name") or "",
+            "img": _ovl_img(info["icon"]) if info.get("icon") else None,
+            "cd": round(base * 100.0 / (100.0 + haste), 1) if base else None, "end": end}
+
+
+def _lol_ovl_build(j, now):
+    """Gegnerliste fuers Overlay aus /allgamedata (oder None, wenn nichts Sinnvolles da ist)."""
+    gd = j.get("gameData") or {}
+    if gd.get("gameMode") == "CHERRY":
+        return None                  # Arena: viele kleine Teams, Flash ohne Cooldown - nichts zu zaehlen
+    gt = gd.get("gameTime")
+    if not isinstance(gt, (int, float)):
+        return None
+    active = j.get("activePlayer") or {}
+    me = active.get("riotId") or active.get("summonerName")
+    players = [p for p in (j.get("allPlayers") or []) if isinstance(p, dict)]
+    if not me or not players:
+        return None                  # Zuschauer-Modus: kein eigener Spieler
+    mine = next((p.get("team") for p in players if me in (p.get("riotId"), p.get("summonerName"))), None)
+    if not mine:
+        return None
+    sig = hashlib.sha256(json.dumps(sorted("%s|%s|%s" % (p.get("team"), p.get("rawChampionName"), p.get("riotId"))
+                                           for p in players)).encode("utf-8")).hexdigest()[:16]
+    with _lol_ovl_lock:
+        last = _lol_ovl["lastGt"]
+        if _lol_ovl["id"] != sig or (last is not None and gt + 30 < last):
+            _lol_ovl.update(id=sig, timers={})     # neue Partie (oder dieselben Champions erneut)
+        _lol_ovl["lastGt"] = gt
+        timers = {k: v for k, v in _lol_ovl["timers"].items() if v > gt - 60}
+        _lol_ovl["timers"] = timers
+    enemies, seen = [], {}
+    for p in players:
+        if p.get("team") == mine:
+            continue
+        base_key = "%s|%s" % (p.get("rawChampionName") or p.get("championName"), p.get("riotId") or "")
+        seen[base_key] = seen.get(base_key, 0) + 1
+        key = base_key if seen[base_key] == 1 else "%s|%d" % (base_key, seen[base_key])
+        haste = _lol_haste(p.get("items"))
+        sps = p.get("summonerSpells") or {}
+        spells = []
+        for slot, name in ((1, "summonerSpellOne"), (2, "summonerSpellTwo")):
+            sid = _lol_spell_id(sps.get(name))
+            spells.append(_lol_spell_view(sid, haste, slot, timers.get("%s#%d" % (key, slot))))
+        dead = bool(p.get("isDead"))
+        rt = p.get("respawnTimer")
+        enemies.append({"key": key, "champ": p.get("championName") or "",
+                        "img": _lol_champ_img(p.get("rawChampionName"), p.get("championName")),
+                        "level": p.get("level"), "dead": dead, "haste": haste,
+                        "respawnAt": round(gt + rt, 1) if dead and isinstance(rt, (int, float)) and rt > 0 else None,
+                        "pos": str(p.get("position") or "").upper(), "spells": spells})
+    if not enemies:
+        return None
+    if all(e["pos"] in LOL_POS_ORDER for e in enemies):
+        enemies.sort(key=lambda e: LOL_POS_ORDER[e["pos"]])
+    return {"id": sig, "gameTime": round(gt, 2), "at": now, "mode": gd.get("gameMode"), "enemies": enemies}
+
+
+def lol_ovl_state():
+    """Fuer /api/ovl/state - None, solange keine League-Partie laeuft."""
+    now = time.time()
+    if not _image_running(LOL_GAME_EXE):
+        _lol_ovl.update(data=None, ts=0.0)
+        return None
+    if _lol_ovl["data"] is not None and now - _lol_ovl["ts"] < LOL_OVL_FETCH:
+        data = _lol_ovl["data"]
+        with _lol_ovl_lock:              # ein Klick soll nicht bis zur naechsten Abfrage warten
+            for e in data["enemies"]:
+                for sp in e["spells"]:
+                    sp["end"] = _lol_ovl["timers"].get("%s#%d" % (e["key"], sp["slot"]))
+        return data
+    if now - _lol_ovl["failAt"] < LOL_OVL_FAIL:
+        return None
+    try:
+        status, j = _http(LIVE_URL + "/allgamedata", {}, timeout=2, local_unverified=True)
+    except Exception:
+        status, j = 0, None
+    data = _lol_ovl_build(j, now) if status == 200 and isinstance(j, dict) else None
+    if data is None:
+        _lol_ovl.update(data=None, ts=0.0, failAt=now)
+        return None
+    _lol_ovl.update(data=data, ts=now, failAt=0.0)
+    return data
+
+
+def lol_ovl_spell(body):
+    """Klick im Overlay: Timer setzen ("end" = Spielzeit, wann der Spell wieder da ist) oder loeschen."""
+    mid, key, slot, end = body.get("id"), str(body.get("key") or ""), body.get("slot"), body.get("end")
+    if slot not in (1, 2) or not key:
+        return {"ok": False, "error": "bad"}
+    preview = isinstance(mid, str) and mid.startswith("preview")
+    with _lol_ovl_lock:
+        if preview:
+            timers = _lol_ovl["preview"]
+        elif mid == _lol_ovl["id"]:
+            timers = _lol_ovl["timers"]
+        else:
+            return {"ok": False, "error": "stale"}
+        tkey = "%s#%d" % (key, slot)
+        if end is None:
+            timers.pop(tkey, None)
+            return {"ok": True}
+        if not isinstance(end, (int, float)) or isinstance(end, bool) or not 0 < end < 6 * 3600:
+            return {"ok": False, "error": "bad"}
+        timers[tkey] = round(float(end), 2)
+    if not preview:
+        record_feature("lol_spell_timer")
+    return {"ok": True}
+
+
+# Vorschau: fuenf Beispiel-Gegner, einer mit laufendem Flash - Klicks funktionieren wie im Spiel
+_LOL_SAMPLE = ((122, "Darius", 11, (4, 12), 0), (64, "Lee Sin", 10, (4, 11), 0), (103, "Ahri", 12, (4, 14), 0),
+               (222, "Jinx", 11, (4, 7), 10), (412, "Thresh", 9, (4, 3), 0))
+
+
+def _lol_ovl_preview_start():
+    now = time.time()
+    _lol_champion_catalog()
+    _lol_spell_catalog()
+    with _lol_ovl_lock:
+        _lol_ovl["preview"] = {"Darius#1": 600.0 + 187.0}
+    _ovl["previewLolAt"] = now
+
+
+def _lol_ovl_preview_data(now):
+    gt = 600.0 + (now - _ovl["previewLolAt"])
+    with _lol_ovl_lock:
+        timers = dict(_lol_ovl["preview"])
+    enemies = []
+    for cid, name, level, spells, haste in _LOL_SAMPLE:
+        img = _ovl_img("https://cdn.communitydragon.org/latest/champion/%d/square" % cid)
+        enemies.append({"key": name, "champ": name, "img": img, "level": level, "haste": haste,
+                        "dead": name == "Lee Sin", "respawnAt": 600.0 + 14 if name == "Lee Sin" else None,
+                        "pos": "", "spells": [_lol_spell_view(sid, haste, i + 1, timers.get("%s#%d" % (name, i + 1)))
+                                              for i, sid in enumerate(spells)]})
+    return {"id": "preview-%d" % int(_ovl["previewLolAt"]), "gameTime": round(gt, 2), "at": now,
+            "mode": "CLASSIC", "enemies": enemies, "preview": True}
 
 
 # ---- Begegnungen (eigenes League-Konto) ----
@@ -14559,7 +14845,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._safe(lambda: set_ovl_settings(body))
         elif path == "/api/ovl/preview":
             if self._local_only():
-                self._safe(ovl_preview)
+                self._safe(lambda: ovl_preview(game="lol" if body.get("game") == "lol" else None))
 
         elif path == "/api/lol/queue/setQueue":
             self._safe(lambda: lol_queue_action("setQueue", body))

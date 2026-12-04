@@ -894,6 +894,21 @@
     "style_scout_first": "1º tempo",
     "style_scout_unknown": "incerto",
     "style_scout_plants": "Plants: {list}",
-    "style_scout_hint": "Das últimas partidas dos inimigos neste mapa: onde estavam no primeiro abate do round. Tendências, sem garantia."
+    "style_scout_hint": "Das últimas partidas dos inimigos neste mapa: onde estavam no primeiro abate do round. Tendências, sem garantia.",
+    "lol_ovl_title": "FEITIÇOS",
+    "lol_ovl_hint": "Clique = feitiço usado",
+    "ovl_lol_toggle": "Timers de feitiços de invocador",
+    "ovl_lol_toggle_hint": "Feitiços inimigos no League – clique no Flash e afins para iniciar a recarga, clique direito reinicia. Só aparece em tela cheia sem bordas ou no modo janela.",
+    "ovl_lol_show_label": "Mostrar",
+    "ovl_lol_show_always": "Sempre",
+    "ovl_lol_show_hold": "Enquanto a tecla estiver pressionada",
+    "ovl_lol_show_toggle": "A tecla liga/desliga",
+    "ovl_lol_key_label": "Tecla",
+    "ovl_lol_pos_tr": "Canto superior direito",
+    "ovl_lol_pos_tl": "Canto superior esquerdo",
+    "ovl_lol_pos_r": "Direita (meio)",
+    "ovl_lol_pos_l": "Esquerda (meio)",
+    "ovl_lol_preview_btn": "Prévia (League)",
+    "ovl_lol_preview_toast_msg": "Os timers de feitiços aparecem agora na sua tela – clique em um feitiço para testar."
   }
 }

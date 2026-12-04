@@ -894,6 +894,21 @@
     "style_scout_first": "1re mi-temps",
     "style_scout_unknown": "incertain",
     "style_scout_plants": "Plants : {list}",
-    "style_scout_hint": "D'après les derniers matchs des adversaires sur cette carte : où ils étaient au premier kill de la manche. Des tendances, sans garantie."
+    "style_scout_hint": "D'après les derniers matchs des adversaires sur cette carte : où ils étaient au premier kill de la manche. Des tendances, sans garantie.",
+    "lol_ovl_title": "SORTS",
+    "lol_ovl_hint": "Clic = sort utilisé",
+    "ovl_lol_toggle": "Timers des sorts d'invocateur",
+    "ovl_lol_toggle_hint": "Sorts ennemis dans League – un clic sur Flash & co. lance le cooldown, clic droit pour réinitialiser. Visible uniquement en plein écran fenêtré ou en mode fenêtré.",
+    "ovl_lol_show_label": "Afficher",
+    "ovl_lol_show_always": "Toujours",
+    "ovl_lol_show_hold": "Tant que la touche est maintenue",
+    "ovl_lol_show_toggle": "La touche active/désactive",
+    "ovl_lol_key_label": "Touche",
+    "ovl_lol_pos_tr": "En haut à droite",
+    "ovl_lol_pos_tl": "En haut à gauche",
+    "ovl_lol_pos_r": "À droite (milieu)",
+    "ovl_lol_pos_l": "À gauche (milieu)",
+    "ovl_lol_preview_btn": "Aperçu (League)",
+    "ovl_lol_preview_toast_msg": "Les timers de sorts apparaissent maintenant à l'écran – clique sur un sort pour essayer."
   }
 }

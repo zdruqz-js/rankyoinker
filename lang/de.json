@@ -895,6 +895,21 @@
     "style_scout_first": "1. Hälfte",
     "style_scout_unknown": "unklar",
     "style_scout_plants": "Plants: {list}",
-    "style_scout_hint": "Aus den letzten Matches der Gegner auf dieser Map: wo sie beim ersten Kill der Runde standen. Tendenzen, keine Garantie."
+    "style_scout_hint": "Aus den letzten Matches der Gegner auf dieser Map: wo sie beim ersten Kill der Runde standen. Tendenzen, keine Garantie.",
+    "lol_ovl_title": "SPELLS",
+    "lol_ovl_hint": "Klick = Spell benutzt",
+    "ovl_lol_toggle": "Summoner-Spell-Timer",
+    "ovl_lol_toggle_hint": "Gegner-Spells in League – ein Klick auf Flash & Co. startet den Cooldown, Rechtsklick setzt zurück. Nur im randlosen Vollbild oder Fenstermodus sichtbar.",
+    "ovl_lol_show_label": "Anzeigen",
+    "ovl_lol_show_always": "Immer",
+    "ovl_lol_show_hold": "Solange die Taste gehalten wird",
+    "ovl_lol_show_toggle": "Taste schaltet an/aus",
+    "ovl_lol_key_label": "Taste",
+    "ovl_lol_pos_tr": "Oben rechts",
+    "ovl_lol_pos_tl": "Oben links",
+    "ovl_lol_pos_r": "Rechts (Mitte)",
+    "ovl_lol_pos_l": "Links (Mitte)",
+    "ovl_lol_preview_btn": "Vorschau zeigen (League)",
+    "ovl_lol_preview_toast_msg": "Die Spell-Timer erscheinen jetzt auf deinem Bildschirm – klick ruhig einen Spell an."
   }
 }

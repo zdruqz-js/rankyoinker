@@ -894,6 +894,21 @@
     "style_scout_first": "前半",
     "style_scout_unknown": "不明",
     "style_scout_plants": "設置：{list}",
-    "style_scout_hint": "このマップでの相手の直近の試合から：ラウンド最初のキル時の位置。傾向であり、保証ではありません。"
+    "style_scout_hint": "このマップでの相手の直近の試合から：ラウンド最初のキル時の位置。傾向であり、保証ではありません。",
+    "lol_ovl_title": "スペル",
+    "lol_ovl_hint": "クリック = 使用済み",
+    "ovl_lol_toggle": "サモナースペルタイマー",
+    "ovl_lol_toggle_hint": "League の敵のサモナースペル – Flash などをクリックするとクールダウンが始まり、右クリックでリセットします。ボーダーレスまたはウィンドウモードでのみ表示されます。",
+    "ovl_lol_show_label": "表示",
+    "ovl_lol_show_always": "常に",
+    "ovl_lol_show_hold": "キーを押している間",
+    "ovl_lol_show_toggle": "キーでオン/オフ",
+    "ovl_lol_key_label": "キー",
+    "ovl_lol_pos_tr": "右上",
+    "ovl_lol_pos_tl": "左上",
+    "ovl_lol_pos_r": "右（中央）",
+    "ovl_lol_pos_l": "左（中央）",
+    "ovl_lol_preview_btn": "プレビュー（League）",
+    "ovl_lol_preview_toast_msg": "スペルタイマーが画面に表示されます – スペルをクリックして試してみてください。"
   }
 }

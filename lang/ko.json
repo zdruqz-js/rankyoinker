@@ -895,6 +895,21 @@
     "style_scout_first": "전반",
     "style_scout_unknown": "불명확",
     "style_scout_plants": "설치: {list}",
-    "style_scout_hint": "상대의 이 맵 최근 경기 기준: 라운드 첫 킬 시점의 위치. 경향일 뿐 보장은 아닙니다."
+    "style_scout_hint": "상대의 이 맵 최근 경기 기준: 라운드 첫 킬 시점의 위치. 경향일 뿐 보장은 아닙니다.",
+    "lol_ovl_title": "주문",
+    "lol_ovl_hint": "클릭 = 주문 사용",
+    "ovl_lol_toggle": "소환사 주문 타이머",
+    "ovl_lol_toggle_hint": "League에서 상대 소환사 주문 표시 – Flash 등을 클릭하면 쿨타임이 시작되고, 우클릭하면 초기화됩니다. 테두리 없는 창 모드나 창 모드에서만 보입니다.",
+    "ovl_lol_show_label": "표시",
+    "ovl_lol_show_always": "항상",
+    "ovl_lol_show_hold": "키를 누르고 있는 동안",
+    "ovl_lol_show_toggle": "키로 켜기/끄기",
+    "ovl_lol_key_label": "키",
+    "ovl_lol_pos_tr": "오른쪽 위",
+    "ovl_lol_pos_tl": "왼쪽 위",
+    "ovl_lol_pos_r": "오른쪽 (가운데)",
+    "ovl_lol_pos_l": "왼쪽 (가운데)",
+    "ovl_lol_preview_btn": "미리보기 (League)",
+    "ovl_lol_preview_toast_msg": "이제 화면에 주문 타이머가 나타납니다 – 주문을 클릭해 보세요."
   }
 }

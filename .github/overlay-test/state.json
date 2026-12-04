@@ -58,7 +58,9 @@
   "style_ovl_shield": "+ Schild",
   "style_ovl_games": "{n}× Map",
   "style_ovl_nodata": "Noch kein Match auf dieser Map",
-  "style_ovl_plants": "Plants {list}"
+  "style_ovl_plants": "Plants {list}",
+  "lol_ovl_title": "SPELLS",
+  "lol_ovl_hint": "Klick = Spell benutzt"
  },
  "settings": {
   "on": true,
@@ -664,7 +666,9 @@
     "report_hl_4k": "4 kills in round {r}",
     "report_hl_clutch": "1v{vs} clutch in round {r}",
     "report_hl_flawless": "Flawless round {r}",
-    "report_hl_firstbloods": "{n} first kills"
+    "report_hl_firstbloods": "{n} first kills",
+    "lol_ovl_title": "SPELLS",
+    "lol_ovl_hint": "Click = spell used"
    },
    "pregame": {
     "id": "m1",
@@ -1113,7 +1117,9 @@
     "report_hl_4k": "4 zabójstwa w rundzie {r}",
     "report_hl_clutch": "Clutch 1v{vs} w rundzie {r}",
     "report_hl_flawless": "Flawless w rundzie {r}",
-    "report_hl_firstbloods": "{n} first kills"
+    "report_hl_firstbloods": "{n} first kills",
+    "lol_ovl_title": "CZARY",
+    "lol_ovl_hint": "Klik = czar użyty"
    },
    "pregame": {
     "id": "m1",
@@ -1562,7 +1568,9 @@
     "report_hl_4k": "4 éliminations à la manche {r}",
     "report_hl_clutch": "Clutch 1v{vs} à la manche {r}",
     "report_hl_flawless": "Manche {r} sans perte",
-    "report_hl_firstbloods": "{n} first kills"
+    "report_hl_firstbloods": "{n} first kills",
+    "lol_ovl_title": "SORTS",
+    "lol_ovl_hint": "Clic = sort utilisé"
    },
    "pregame": {
     "id": "m1",
@@ -2011,7 +2019,9 @@
     "report_hl_4k": "4 bajas en la ronda {r}",
     "report_hl_clutch": "Clutch 1v{vs} en la ronda {r}",
     "report_hl_flawless": "Ronda {r} sin bajas",
-    "report_hl_firstbloods": "{n} first kills"
+    "report_hl_firstbloods": "{n} first kills",
+    "lol_ovl_title": "HECHIZOS",
+    "lol_ovl_hint": "Clic = hechizo usado"
    },
    "pregame": {
     "id": "m1",
@@ -2460,7 +2470,9 @@
     "report_hl_4k": "{r}. rauntta 4 öldürme",
     "report_hl_clutch": "{r}. rauntta 1v{vs} clutch",
     "report_hl_flawless": "{r}. rauntta kayıpsız galibiyet",
-    "report_hl_firstbloods": "{n} first kill"
+    "report_hl_firstbloods": "{n} first kill",
+    "lol_ovl_title": "BÜYÜLER",
+    "lol_ovl_hint": "Tık = büyü kullanıldı"
    },
    "pregame": {
     "id": "m1",
@@ -2909,7 +2921,9 @@
     "report_hl_4k": "{r}라운드 4킬",
     "report_hl_clutch": "{r}라운드 1대{vs} 클러치",
     "report_hl_flawless": "{r}라운드 무손실 승리",
-    "report_hl_firstbloods": "퍼스트 킬 {n}"
+    "report_hl_firstbloods": "퍼스트 킬 {n}",
+    "lol_ovl_title": "주문",
+    "lol_ovl_hint": "클릭 = 주문 사용"
    },
    "pregame": {
     "id": "m1",
@@ -3358,7 +3372,9 @@
     "report_hl_4k": "4 abates na rodada {r}",
     "report_hl_clutch": "Clutch 1v{vs} na rodada {r}",
     "report_hl_flawless": "Rodada {r} perfeita",
-    "report_hl_firstbloods": "{n} first kills"
+    "report_hl_firstbloods": "{n} first kills",
+    "lol_ovl_title": "FEITIÇOS",
+    "lol_ovl_hint": "Clique = feitiço usado"
    },
    "pregame": {
     "id": "m1",
@@ -3807,7 +3823,9 @@
     "report_hl_4k": "4 убийства в раунде {r}",
     "report_hl_clutch": "Клатч 1v{vs} в раунде {r}",
     "report_hl_flawless": "Раунд {r} без потерь",
-    "report_hl_firstbloods": "first kills: {n}"
+    "report_hl_firstbloods": "first kills: {n}",
+    "lol_ovl_title": "ЗАКЛИНАНИЯ",
+    "lol_ovl_hint": "Клик = использовано"
    },
    "pregame": {
     "id": "m1",
@@ -4256,7 +4274,9 @@
     "report_hl_4k": "ラウンド{r}で4キル",
     "report_hl_clutch": "ラウンド{r}で1v{vs}クラッチ",
     "report_hl_flawless": "ラウンド{r}をノーダメージ勝利",
-    "report_hl_firstbloods": "ファーストキル{n}"
+    "report_hl_firstbloods": "ファーストキル{n}",
+    "lol_ovl_title": "スペル",
+    "lol_ovl_hint": "クリック = 使用済み"
    },
    "pregame": {
     "id": "m1",
@@ -4657,5 +4677,153 @@
     "skipN": 3
    }
   }
- ]
+ ],
+ "lol": {
+  "id": "otest",
+  "gameTime": 742.0,
+  "at": 0,
+  "mode": "CLASSIC",
+  "enemies": [
+   {
+    "key": "Darius|a",
+    "champ": "Darius",
+    "img": "img/lol-darius.png",
+    "level": 12,
+    "dead": false,
+    "haste": 0,
+    "respawnAt": null,
+    "pos": "TOP",
+    "spells": [
+     {
+      "slot": 1,
+      "id": null,
+      "name": "Flash",
+      "img": "img/sp-flash.png",
+      "cd": 300.0,
+      "end": 929.0
+     },
+     {
+      "slot": 2,
+      "id": null,
+      "name": "Teleport",
+      "img": "img/sp-teleport.png",
+      "cd": 300.0,
+      "end": null
+     }
+    ]
+   },
+   {
+    "key": "Lee Sin|b",
+    "champ": "Lee Sin",
+    "img": "img/lol-leesin.png",
+    "level": 11,
+    "dead": true,
+    "haste": 0,
+    "respawnAt": 763.0,
+    "pos": "JUNGLE",
+    "spells": [
+     {
+      "slot": 1,
+      "id": null,
+      "name": "Flash",
+      "img": "img/sp-flash.png",
+      "cd": 300.0,
+      "end": null
+     },
+     {
+      "slot": 2,
+      "id": null,
+      "name": "Smite",
+      "img": "img/sp-smite.png",
+      "cd": 90.0,
+      "end": 776.0
+     }
+    ]
+   },
+   {
+    "key": "Ahri|c",
+    "champ": "Ahri",
+    "img": "img/lol-ahri.png",
+    "level": 13,
+    "dead": false,
+    "haste": 0,
+    "respawnAt": null,
+    "pos": "MIDDLE",
+    "spells": [
+     {
+      "slot": 1,
+      "id": null,
+      "name": "Flash",
+      "img": "img/sp-flash.png",
+      "cd": 300.0,
+      "end": 739.0
+     },
+     {
+      "slot": 2,
+      "id": null,
+      "name": "Ignite",
+      "img": "img/sp-ignite.png",
+      "cd": 180.0,
+      "end": 750.0
+     }
+    ]
+   },
+   {
+    "key": "Jinx|d",
+    "champ": "Jinx",
+    "img": "img/lol-jinx.png",
+    "level": 11,
+    "dead": false,
+    "haste": 10,
+    "respawnAt": null,
+    "pos": "BOTTOM",
+    "spells": [
+     {
+      "slot": 1,
+      "id": null,
+      "name": "Flash",
+      "img": "img/sp-flash.png",
+      "cd": 272.7,
+      "end": null
+     },
+     {
+      "slot": 2,
+      "id": null,
+      "name": "Heal",
+      "img": "img/sp-heal.png",
+      "cd": 218.2,
+      "end": null
+     }
+    ]
+   },
+   {
+    "key": "Thresh|e",
+    "champ": "Thresh",
+    "img": "img/lol-thresh.png",
+    "level": 10,
+    "dead": false,
+    "haste": 0,
+    "respawnAt": null,
+    "pos": "UTILITY",
+    "spells": [
+     {
+      "slot": 1,
+      "id": null,
+      "name": "Flash",
+      "img": "img/sp-flash.png",
+      "cd": 300.0,
+      "end": null
+     },
+     {
+      "slot": 2,
+      "id": null,
+      "name": "Exhaust",
+      "img": "img/sp-exhaust.png",
+      "cd": 240.0,
+      "end": 837.0
+     }
+    ]
+   }
+  ]
+ }
 }

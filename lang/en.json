@@ -895,6 +895,21 @@
     "style_scout_first": "1st half",
     "style_scout_unknown": "unclear",
     "style_scout_plants": "Plants: {list}",
-    "style_scout_hint": "From the enemies' recent matches on this map: where they stood at the round's first kill. Tendencies, no guarantee."
+    "style_scout_hint": "From the enemies' recent matches on this map: where they stood at the round's first kill. Tendencies, no guarantee.",
+    "lol_ovl_title": "SPELLS",
+    "lol_ovl_hint": "Click = spell used",
+    "ovl_lol_toggle": "Summoner spell timers",
+    "ovl_lol_toggle_hint": "Enemy spells in League – click Flash & co. to start the cooldown, right-click resets. Only visible in borderless or windowed mode.",
+    "ovl_lol_show_label": "Show",
+    "ovl_lol_show_always": "Always",
+    "ovl_lol_show_hold": "While the key is held",
+    "ovl_lol_show_toggle": "Key toggles on/off",
+    "ovl_lol_key_label": "Key",
+    "ovl_lol_pos_tr": "Top right",
+    "ovl_lol_pos_tl": "Top left",
+    "ovl_lol_pos_r": "Right (middle)",
+    "ovl_lol_pos_l": "Left (middle)",
+    "ovl_lol_preview_btn": "Show preview (League)",
+    "ovl_lol_preview_toast_msg": "The spell timers now appear on your screen – go ahead and click a spell."
   }
 }

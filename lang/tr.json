@@ -894,6 +894,21 @@
     "style_scout_first": "1. yarı",
     "style_scout_unknown": "belirsiz",
     "style_scout_plants": "Plant'ler: {list}",
-    "style_scout_hint": "Rakiplerin bu haritadaki son maçlarından: raundun ilk kill'inde nerede durdukları. Eğilimler, garanti değil."
+    "style_scout_hint": "Rakiplerin bu haritadaki son maçlarından: raundun ilk kill'inde nerede durdukları. Eğilimler, garanti değil.",
+    "lol_ovl_title": "BÜYÜLER",
+    "lol_ovl_hint": "Tık = büyü kullanıldı",
+    "ovl_lol_toggle": "Sihirdar büyüsü zamanlayıcıları",
+    "ovl_lol_toggle_hint": "League'de rakip büyüleri – Flash vb. üzerine tıklayınca bekleme süresi başlar, sağ tık sıfırlar. Yalnızca çerçevesiz tam ekran veya pencere modunda görünür.",
+    "ovl_lol_show_label": "Göster",
+    "ovl_lol_show_always": "Her zaman",
+    "ovl_lol_show_hold": "Tuş basılı tutulduğu sürece",
+    "ovl_lol_show_toggle": "Tuş açar/kapatır",
+    "ovl_lol_key_label": "Tuş",
+    "ovl_lol_pos_tr": "Sağ üst",
+    "ovl_lol_pos_tl": "Sol üst",
+    "ovl_lol_pos_r": "Sağ (orta)",
+    "ovl_lol_pos_l": "Sol (orta)",
+    "ovl_lol_preview_btn": "Önizleme (League)",
+    "ovl_lol_preview_toast_msg": "Büyü zamanlayıcıları şimdi ekranında görünüyor – bir büyüye tıklayıp dene."
   }
 }
