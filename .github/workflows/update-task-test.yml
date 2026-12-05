@@ -18,7 +18,7 @@ on:
     inputs:
       tag:
         description: "Release tag to test (must contain the update task)"
-        default: "v2.7.3-dev1"
+        default: "v2.7.3-dev2"
 
 jobs:
   task:
@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAG: ${{ inputs.tag || 'v2.7.3-dev1' }}
+      TAG: ${{ inputs.tag || 'v2.7.3-dev2' }}
       OLD_TAG: v2.7.2
     steps:
       - name: Download installers
@@ -152,7 +152,7 @@ jobs:
           Check ($o -match 'write=denied') "standard user cannot write into setup"
 
           # --- 3. real task, rankyoinker.de blocked -> must refuse (manifest), proves it runs as SYSTEM ---
-          $t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+          $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
           $o = RunAsUser 'run1' 'schtasks /Run /TN "RankYoinker Updater"; "run=$LASTEXITCODE"'
           Check ($o -match 'run=0') "standard user can start the task"
           $s = WaitState $t
@@ -166,7 +166,7 @@ jobs:
           # in-process call: passing "-ManifestFile ..." through powershell.exe -File would be read as a parameter
           & "$app\setup\register_update_task.ps1" -AppDir $app -ExtraArgs '-ManifestFile C:\ryman\manifest.json'
           function RunTask([string]$label) {
-            $t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
             [void](RunAsUser $label 'schtasks /Run /TN "RankYoinker Updater"; "run=$LASTEXITCODE"')
             $s = WaitState $t 600
             Write-Host "state [$label]: $($s | ConvertTo-Json -Compress)"

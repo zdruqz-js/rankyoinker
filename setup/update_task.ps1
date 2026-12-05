@@ -27,7 +27,8 @@ $Repo = 'https://github.com/zdruqz-js/rankyoinker/releases/download'
 $VersionUrl = 'https://rankyoinker.de/api/version'
 $MinVersion = '2.7.3-dev1'
 $UninstKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8F1E9C3A-2B44-4E1A-9C7D-RANKYOINKER1}}_is1'
-$RunAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+# milliseconds: the waiter only accepts a state whose 'at' is not older than its own start
+$RunAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $Started = 0   # 1 once the installer runs - the waiter must not fall back to the UAC installer then
 
 function State([string]$phase, $extra) {

@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.3-dev1"
+APP_VERSION = "2.7.3-dev2"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -1479,7 +1479,7 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
         # --- 2.7.3-dev1: erst die Windows-Aufgabe (ohne UAC) ---
         "$via = 'uac'",
         "if (%s) {" % ("$true" if use_task else "$false"),
-        "  $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()",
+        "  $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()",
         "  L 'Starte die Update-Aufgabe (ohne UAC-Abfrage)...'",
         "  $out = & schtasks.exe /Run /TN %s 2>&1" % q(task_name),
         "  $rc = $LASTEXITCODE",
@@ -1491,7 +1491,7 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
         "    $deadline = (Get-Date).AddSeconds(30)",
         "    while ((Get-Date) -lt $deadline) {",
         "      $st = Read-State",
-        "      if ($st -and ([int64]$st.at -ge ($t0 - 5))) { $seen = $true; break }",
+        "      if ($st -and ([int64]$st.at -ge $t0)) { $seen = $true; break }",
         "      Start-Sleep -Milliseconds 500",
         "    }",
         "    if (-not $seen) {",
@@ -1501,7 +1501,7 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
         "      $deadline = (Get-Date).AddSeconds(900)",
         "      while ((Get-Date) -lt $deadline) {",
         "        $st = Read-State",
-        "        if ($st -and ([int64]$st.at -ge ($t0 - 5))) {",
+        "        if ($st -and ([int64]$st.at -ge $t0)) {",
         "          if ([string]$st.phase -eq 'install') { if (-not $begun) { L ('Aufgabe installiert ' + [string]$st.version + ' ...') }; $begun = $true }",
         "          if (@('done', 'error', 'rejected') -contains [string]$st.phase) { $res = $st; break }",
         "        }",
