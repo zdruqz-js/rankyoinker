@@ -204,6 +204,19 @@ def remove_autostart():
         return True
 
 
+def remove_update_task():
+    """Windows-Aufgabe "RankYoinker Updater" (seit 2.7.3-dev1) entfernen - braucht Adminrechte,
+    der Uninstaller laeuft ohnehin erhoeht. Ohne Admin bleibt sie stehen (harmlos: ohne Programmordner
+    findet sie kein Skript mehr)."""
+    if not is_admin():
+        return
+    script = os.path.join(SETUPDIR, "register_update_task.ps1")
+    if os.path.exists(script):
+        run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Remove"])
+    else:
+        run(["schtasks", "/Delete", "/TN", "RankYoinker Updater", "/F"])
+
+
 def remove_hosts_and_firewall():
     print('[4/4] Entferne die hosts-Eintraege "vry"/"rankyoinker" und die Firewall-Freigaben...')
     need_admin = hosts_has_any_entry() or firewall_rule_exists(FWLOG) or firewall_rule_exists(FWWS)
@@ -279,6 +292,7 @@ def main():
     rest = remove_autostart() or rest
     print()
     rest = remove_hosts_and_firewall() or rest
+    remove_update_task()
 
     print()
     print("=" * 60)

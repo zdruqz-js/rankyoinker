@@ -193,6 +193,7 @@
     "update_done_title": "Güncelleme tamam",
     "update_done_text": "RankYoinker {version} kuruldu – sayfa birazdan yenilenecek.",
     "update_slow": "Normalden uzun sürüyor – Windows penceresini onayladın mı?",
+    "update_slow_silent": "Her zamankinden uzun sürüyor – biraz bekle…",
     "update_failed_title": "Güncelleme başarısız",
     "error_prefix": "Hata: ",
     "unknown_short": "bilinmiyor",

@@ -84,6 +84,44 @@ def is_admin():
         return False
 
 
+def is_system():
+    """Laeuft dieses Skript als SYSTEM? Seit 2.7.3-dev1 installiert die Windows-Aufgabe
+    "RankYoinker Updater" Updates ohne UAC als SYSTEM. Dann gehoeren %APPDATA%, HKCU und ein
+    hier gestarteter Dienst dem SYSTEM-Konto statt dem Nutzer -> alles Nutzerbezogene auslassen,
+    den Dienst startet danach das Warteskript des Nutzers."""
+    try:
+        from ctypes import wintypes
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+        advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                 wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+        advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        tok = wintypes.HANDLE()
+        if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(tok)):  # TOKEN_QUERY
+            raise OSError("OpenProcessToken")
+        try:
+            size = wintypes.DWORD(0)
+            advapi32.GetTokenInformation(tok, 1, None, 0, ctypes.byref(size))      # 1 = TokenUser
+            buf = ctypes.create_string_buffer(size.value)
+            if not advapi32.GetTokenInformation(tok, 1, buf, size, ctypes.byref(size)):
+                raise OSError("GetTokenInformation")
+            psid = ctypes.cast(buf, ctypes.POINTER(ctypes.c_void_p))[0]       # TOKEN_USER.User.Sid
+            out = ctypes.c_void_p()
+            if not advapi32.ConvertSidToStringSidW(psid, ctypes.byref(out)):
+                raise OSError("ConvertSidToStringSidW")
+            sid = ctypes.wstring_at(out.value)
+            kernel32.LocalFree(out)
+            return sid == "S-1-5-18"
+        finally:
+            kernel32.CloseHandle(tok)
+    except Exception:
+        return os.environ.get("USERPROFILE", "").rstrip("\\").lower().endswith("systemprofile")
+
+
 def run(args, timeout=30):
     """subprocess mit Argument-LISTE - kein Shell-String-Parsing, also auch
     keine Quoting-Fallstricke fuer Regelnamen/Pfade mit Leerzeichen."""
@@ -328,6 +366,43 @@ def step3_hosts_and_firewall():
     return no_admin, no_fw
 
 
+UPDATE_TASK_SCRIPT = os.path.join(SETUPDIR, "register_update_task.ps1")
+
+
+def _under_program_files(path):
+    """Nur unter Program Files darf normale Benutzer nichts ablegen oder ersetzen - nur dann darf
+    eine SYSTEM-Aufgabe ein Skript aus diesem Ordner starten."""
+    p = os.path.normcase(os.path.abspath(path)).rstrip("\\") + "\\"
+    for var in ("ProgramW6432", "ProgramFiles"):
+        base = os.environ.get(var, "")
+        if base and p.startswith(os.path.normcase(os.path.abspath(base)).rstrip("\\") + "\\"):
+            return True
+    return False
+
+
+def step3b_update_task():
+    """Windows-Aufgabe "RankYoinker Updater" (seit 2.7.3-dev1): Updates ohne UAC-Abfrage."""
+    log("Schritt 3b: Update-Aufgabe (ohne UAC) einrichten")
+    if not is_admin():
+        log("  keine Adminrechte - uebersprungen (Updates fragen weiter per UAC)")
+        return
+    eligible = _under_program_files(APPDIR)
+    args = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", UPDATE_TASK_SCRIPT]
+    if eligible:
+        args += ["-AppDir", APPDIR]
+    else:
+        log("  Ordner liegt nicht unter Program Files - Aufgabe wird entfernt statt eingerichtet")
+        args += ["-Remove"]
+    try:
+        r = subprocess.run(args, capture_output=True, timeout=60, creationflags=CREATE_NO_WINDOW)
+        out = (r.stdout or b"").decode("utf-8", "replace").strip()
+        err = (r.stderr or b"").decode("utf-8", "replace").strip()
+        log("  rc=%s %s %s" % (r.returncode, out[-400:], err[-400:]))
+    except Exception as e:
+        log("  FEHLER: %s: %s" % (type(e).__name__, e))
+    log("Schritt 3b: fertig")
+
+
 def wait_for_status(timeout_sec):
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
@@ -440,10 +515,20 @@ def main():
         print()
 
         no_py = not step0_check_python()
-        step1_remove_old_buttons()
-        lnk = step2_autostart()
-        no_admin, no_fw = step3_hosts_and_firewall()
-        step4_start_server(lnk, no_py)
+        as_system = is_system()
+        log("  als SYSTEM (Update-Aufgabe): %s" % as_system)
+        if as_system:
+            # Update ueber die Windows-Aufgabe: Autostart/HKCU gehoeren dem Nutzer und sind von der
+            # ersten Installation schon da; den Dienst startet das Warteskript als Nutzer.
+            log("Schritte 1, 2 und 4 uebersprungen (laufen nur unter dem Nutzer)")
+            no_admin, no_fw = step3_hosts_and_firewall()
+            step3b_update_task()
+        else:
+            step1_remove_old_buttons()
+            lnk = step2_autostart()
+            no_admin, no_fw = step3_hosts_and_firewall()
+            step3b_update_task()
+            step4_start_server(lnk, no_py)
 
         print()
         print("=" * 60)

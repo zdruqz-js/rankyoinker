@@ -193,6 +193,7 @@
     "update_done_title": "Mise à jour terminée",
     "update_done_text": "RankYoinker {version} est installé – la page va se recharger.",
     "update_slow": "Plus long que d'habitude – as-tu confirmé la fenêtre de Windows ?",
+    "update_slow_silent": "Plus long que d'habitude – encore un instant…",
     "update_failed_title": "Échec de la mise à jour",
     "error_prefix": "Erreur : ",
     "unknown_short": "inconnu",

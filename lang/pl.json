@@ -194,6 +194,7 @@
     "update_done_title": "Aktualizacja gotowa",
     "update_done_text": "RankYoinker {version} jest zainstalowany – strona zaraz się odświeży.",
     "update_slow": "Trwa dłużej niż zwykle – czy potwierdziłeś okno Windows?",
+    "update_slow_silent": "Trwa dłużej niż zwykle – jeszcze chwila…",
     "update_failed_title": "Aktualizacja nieudana",
     "error_prefix": "Błąd: ",
     "unknown_short": "nieznane",

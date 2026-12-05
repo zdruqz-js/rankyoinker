@@ -1,0 +1,252 @@
+name: Update task test (no UAC)
+
+# Checks the Windows task "RankYoinker Updater" (2.7.3-dev1) on a real Windows runner:
+#   * the installer registers it (SYSTEM, startable by every user, changeable only by admins),
+#   * a STANDARD user can start it but not change/delete it,
+#   * it rejects tampered, not-newer and too-old installers,
+#   * end to end: the update waiter of the service, run as a standard user, installs a newer
+#     version through the task (no UAC) and starts the service again as that user - never as SYSTEM,
+#   * uninstalling removes the task.
+# rankyoinker.de is blocked (no test installs in the dashboard) - the task gets the official version
+# list from a test manifest (-ManifestFile, admin-only); the GitHub .sha256 check stays real.
+# Start: push a tag "utest-<name>" (tests the default tag below) or workflow_dispatch.
+on:
+  push:
+    tags:
+      - "utest-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to test (must contain the update task)"
+        default: "v2.7.3-dev1"
+
+jobs:
+  task:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag || 'v2.7.3-dev1' }}
+      OLD_TAG: v2.7.2
+    steps:
+      - name: Download installers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force new, old | Out-Null
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern "*" --dir new
+          gh release download $env:OLD_TAG --repo $env:GITHUB_REPOSITORY --pattern "*" --dir old
+          Get-ChildItem new, old
+
+      - name: Block rankyoinker.de
+        shell: pwsh
+        run: |
+          $h = "$env:SystemRoot\System32\drivers\etc\hosts"
+          Add-Content -Path $h -Value "", "127.0.0.1 rankyoinker.de", "::1 rankyoinker.de", "127.0.0.1 www.rankyoinker.de", "::1 www.rankyoinker.de"
+          ipconfig /flushdns | Out-Null
+
+      - name: Test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          $fail = 0
+          function Check($cond, $msg) { if ($cond) { Write-Host "PASS $msg" } else { Write-Host "FAIL $msg"; $script:fail++ } }
+          $app = "C:\Program Files\RankYoinker"
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8F1E9C3A-2B44-4E1A-9C7D-RANKYOINKER1}}_is1"
+          $stateFile = "$app\setup\update-state.json"
+          $newExe = (Get-ChildItem new\*.exe)[0].FullName
+          $oldExe = (Get-ChildItem old\*.exe)[0].FullName
+          $ver = $env:TAG.TrimStart('v')
+          $newHash = (Get-FileHash $newExe -Algorithm SHA256).Hash.ToLower()
+          $oldHash = (Get-FileHash $oldExe -Algorithm SHA256).Hash.ToLower()
+
+          # --- 1. install (as admin, like a normal UAC install) ---
+          $p = Start-Process -FilePath $newExe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "installer hangs" }
+          Start-Sleep -Seconds 10
+          Get-Content "$env:TEMP\rankyoinker_install_log.txt" -ErrorAction SilentlyContinue | Select-String "3b|SYSTEM|rc=" | ForEach-Object { Write-Host "install log: $_" }
+          Check ((Get-ItemProperty $key).DisplayVersion -eq $ver) "installed $ver"
+
+          # parse check of all scripts in Windows PowerShell 5.1
+          foreach ($f in "$app\setup\update_task.ps1", "$app\setup\register_update_task.ps1") {
+            $errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$errs)
+            Check ($errs.Count -eq 0) "parses: $f $($errs | ForEach-Object { $_.Message })"
+          }
+
+          $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+          $task = $null; try { $task = $svc.GetFolder('\').GetTask('RankYoinker Updater') } catch { }
+          Check ($task -ne $null) "task 'RankYoinker Updater' registered"
+          if ($task) {
+            $sd = $task.GetSecurityDescriptor(4)
+            Write-Host "task user=$($task.Definition.Principal.UserId) runlevel=$($task.Definition.Principal.RunLevel) sd=$sd"
+            Write-Host "task action: $($task.Definition.Actions.Item(1).Path) $($task.Definition.Actions.Item(1).Arguments)"
+            Check ($task.Definition.Principal.UserId -match 'S-1-5-18|SYSTEM') "task runs as SYSTEM"
+            Check ($sd -match ';;;AU\)') "task grants authenticated users access"
+            Check ($task.Definition.Actions.Item(1).Arguments -notmatch 'ManifestFile') "task has no test arguments"
+          }
+          $acl = icacls "$app\setup" | Out-String
+          Check (-not ($acl -match "BUILTIN\\Users:.*\((W|M|F|AD|WD)")) "users cannot write to $app\setup"
+
+          # --- 2. standard user ---
+          $pw = 'Ry!' + [guid]::NewGuid().ToString('N').Substring(0, 14) + 'aA1'
+          New-LocalUser -Name rytest -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -AccountNeverExpires -PasswordNeverExpires | Out-Null
+          $sid = (Get-LocalUser rytest).SID.Value
+          # "Log on as a batch job" for the test user (needed to run tasks as that user)
+          secedit /export /cfg C:\sec.inf /areas USER_RIGHTS | Out-Null
+          $c = Get-Content C:\sec.inf
+          if ($c -match '^SeBatchLogonRight') { $c = $c -replace '^(SeBatchLogonRight = .*)$', ('$1,*' + $sid) }
+          else { $c = $c -replace '^\[Privilege Rights\]$', ("[Privilege Rights]`r`nSeBatchLogonRight = *" + $sid) }
+          Set-Content C:\sec2.inf $c -Encoding Unicode
+          secedit /configure /db C:\sec.sdb /cfg C:\sec2.inf /areas USER_RIGHTS | Out-Null
+          New-Item -ItemType Directory -Force C:\rytest | Out-Null
+          icacls C:\rytest /grant "rytest:(OI)(CI)M" | Out-Null
+
+          function RunAsUser([string]$name, [string]$code, [int]$timeout = 180) {
+            $file = "C:\rytest\$name.ps1"
+            $out = "C:\rytest\$name.out"
+            Set-Content -LiteralPath $file -Value ("& {`r`n" + $code + "`r`n} *> '" + $out + "'") -Encoding UTF8
+            $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$file`""
+            $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+            Register-ScheduledTask -TaskName "rytest-$name" -Action $act -Settings $set -User "$env:COMPUTERNAME\rytest" -Password $pw -RunLevel Limited -Force | Out-Null
+            Start-ScheduledTask -TaskName "rytest-$name"
+            $t0 = Get-Date
+            Start-Sleep -Seconds 3
+            while (((Get-Date) - $t0).TotalSeconds -lt $timeout) {
+              if ((Get-ScheduledTask -TaskName "rytest-$name").State -ne 'Running') { break }
+              Start-Sleep -Seconds 2
+            }
+            $info = Get-ScheduledTaskInfo -TaskName "rytest-$name"
+            Write-Host "[$name] result=$($info.LastTaskResult) after $([int]((Get-Date) - $t0).TotalSeconds) s"
+            if (Test-Path $out) { Get-Content $out | ForEach-Object { Write-Host "  [$name] $_" } }
+            Unregister-ScheduledTask -TaskName "rytest-$name" -Confirm:$false
+            if (Test-Path $out) { return (Get-Content $out -Raw) } else { return '' }
+          }
+          function WaitState([int64]$after, [int]$timeout = 120) {
+            $t0 = Get-Date
+            while (((Get-Date) - $t0).TotalSeconds -lt $timeout) {
+              try { $s = Get-Content $stateFile -Raw | ConvertFrom-Json } catch { $s = $null }
+              if ($s -and [int64]$s.at -ge $after -and @('done', 'error', 'rejected') -contains [string]$s.phase) { return $s }
+              Start-Sleep -Seconds 1
+            }
+            return $null
+          }
+
+          $o = RunAsUser 'who' 'whoami; ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); $env:LOCALAPPDATA'
+          Check ($o -match 'rytest') "runs as rytest"
+          Check ($o -match 'False') "rytest is not an admin"
+          $prof = (Get-CimInstance Win32_UserProfile | Where-Object { $_.SID -eq $sid }).LocalPath
+          Write-Host "rytest profile: $prof"
+          if (-not $prof) { $prof = "C:\Users\rytest"; Write-Host "profile not in Win32_UserProfile - using $prof" }
+          $cand = "$prof\AppData\Local\RankYoinker\rankyoinker-update.exe"
+          New-Item -ItemType Directory -Force (Split-Path $cand) | Out-Null
+
+          $o = RunAsUser 'perm' @'
+          schtasks /Query /TN "RankYoinker Updater" | Out-Null; "query=$LASTEXITCODE"
+          schtasks /Change /TN "RankYoinker Updater" /DISABLE 2>&1 | Out-Null; "change=$LASTEXITCODE"
+          schtasks /Delete /TN "RankYoinker Updater" /F 2>&1 | Out-Null; "delete=$LASTEXITCODE"
+          try { Set-Content "C:\Program Files\RankYoinker\setup\evil.txt" "x" -ErrorAction Stop; "write=ok" } catch { "write=denied" }
+          try { Get-ChildItem "C:\Program Files\RankYoinker\update" -ErrorAction Stop | Out-Null; "updatedir=readable" } catch { "updatedir=denied" }
+          '@
+          Check ($o -match 'query=0') "standard user can see the task"
+          Check ($o -notmatch 'change=0') "standard user cannot change the task"
+          Check ($o -notmatch 'delete=0') "standard user cannot delete the task"
+          Check ($o -match 'write=denied') "standard user cannot write into setup"
+
+          # --- 3. real task, rankyoinker.de blocked -> must refuse (manifest), proves it runs as SYSTEM ---
+          $t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+          $o = RunAsUser 'run1' 'schtasks /Run /TN "RankYoinker Updater"; "run=$LASTEXITCODE"'
+          Check ($o -match 'run=0') "standard user can start the task"
+          $s = WaitState $t
+          Write-Host "state: $($s | ConvertTo-Json -Compress)"
+          Check ($s -and $s.phase -eq 'error' -and $s.why -eq 'manifest') "no official list -> refuses (error/manifest)"
+
+          # --- 4. test manifest (admin-only file), real GitHub .sha256 check ---
+          New-Item -ItemType Directory -Force C:\ryman | Out-Null
+          icacls C:\ryman /inheritance:r /grant "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+          ConvertTo-Json @(@{ version = $ver; sha256 = $newHash }, @{ version = '2.7.2'; sha256 = $oldHash }) | Set-Content C:\ryman\manifest.json
+          # in-process call: passing "-ManifestFile ..." through powershell.exe -File would be read as a parameter
+          & "$app\setup\register_update_task.ps1" -AppDir $app -ExtraArgs '-ManifestFile C:\ryman\manifest.json'
+          function RunTask([string]$label) {
+            $t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            [void](RunAsUser $label 'schtasks /Run /TN "RankYoinker Updater"; "run=$LASTEXITCODE"')
+            $s = WaitState $t 600
+            Write-Host "state [$label]: $($s | ConvertTo-Json -Compress)"
+            return $s
+          }
+          # 4a tampered installer
+          Set-ItemProperty $key DisplayVersion '2.7.2'
+          $b = [IO.File]::ReadAllBytes($newExe); $b[$b.Length - 1] = $b[$b.Length - 1] -bxor 1; [IO.File]::WriteAllBytes($cand, $b)
+          $s = RunTask 'tampered'
+          Check ($s -and $s.phase -eq 'rejected' -and $s.why -eq 'hash') "tampered installer rejected"
+          Check ((Get-ItemProperty $key).DisplayVersion -eq '2.7.2') "nothing installed"
+          # 4b not newer
+          Copy-Item $newExe $cand -Force
+          Set-ItemProperty $key DisplayVersion $ver
+          $s = RunTask 'notnewer'
+          Check ($s -and $s.phase -eq 'rejected' -and $s.why -eq 'notnewer') "same version rejected"
+          # 4c official but too old (2.7.2 would start the service as SYSTEM)
+          Copy-Item $oldExe $cand -Force
+          Set-ItemProperty $key DisplayVersion '2.7.0'
+          $s = RunTask 'tooold'
+          Check ($s -and $s.phase -eq 'rejected' -and $s.why -eq 'tooold') "official 2.7.2 rejected (below minimum)"
+          Check ((Get-ItemProperty $key).DisplayVersion -eq '2.7.0') "nothing installed"
+
+          # --- 5. end to end: the service's update waiter as rytest, through the task ---
+          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*vry_log_server*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Set-ItemProperty $key DisplayVersion '2.7.2'
+          Copy-Item $newExe $cand -Force
+          $la = "$prof\AppData\Local\RankYoinker"
+          New-Item -ItemType Directory -Force C:\rygen\la | Out-Null
+          $gen = @"
+          import importlib.util, sys
+          spec = importlib.util.spec_from_file_location('v', r'$app\vry_log_server.py')
+          m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+          w = m._update_waiter_ps1(4000000, r'$cand', '$ver', r'$la\rankyoinker-update-log.txt', r'$la\rankyoinker-setup.log',
+              r'$app\pythonw.exe', r'$app\vry_log_server.py', r'$app', sha256='$newHash', use_task=True,
+              state_path=r'$app\setup\update-state.json', via_path=r'$la\rankyoinker-update-via.txt')
+          open(r'$la\rankyoinker-update-wait.ps1', 'w', encoding='utf-8-sig').write(w)
+          print('ok')
+          "@
+          Set-Content C:\rygen\gen.py ($gen -replace '(?m)^          ', '') -Encoding UTF8
+          $env:LOCALAPPDATA_SAVE = $env:LOCALAPPDATA; $env:LOCALAPPDATA = 'C:\rygen\la'
+          $g = Start-Process -FilePath "$app\python.exe" -ArgumentList 'C:\rygen\gen.py' -PassThru -NoNewWindow -RedirectStandardOutput C:\rygen\out.txt -RedirectStandardError C:\rygen\err.txt
+          [void]$g.WaitForExit(90000)
+          $env:LOCALAPPDATA = $env:LOCALAPPDATA_SAVE
+          Get-Content C:\rygen\out.txt, C:\rygen\err.txt -ErrorAction SilentlyContinue | Select-Object -Last 15 | ForEach-Object { Write-Host "gen: $_" }
+          $wfile = "$la\rankyoinker-update-wait.ps1"
+          Check (Test-Path $wfile) "waiter generated"
+          $errs = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($wfile, [ref]$null, [ref]$errs)
+          Check ($errs.Count -eq 0) "waiter parses $($errs | ForEach-Object { $_.Message })"
+          icacls $la /grant "rytest:(OI)(CI)F" /T | Out-Null
+          $t0 = Get-Date
+          [void](RunAsUser 'waiter' "& '$wfile'" 1200)
+          Write-Host "waiter took $([int]((Get-Date) - $t0).TotalSeconds) s"
+          Get-Content "$la\rankyoinker-update-log.txt" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "update log: $_" }
+          $via = (Get-Content "$la\rankyoinker-update-via.txt" -ErrorAction SilentlyContinue | Out-String).Trim()
+          Write-Host "via=$via state=$(Get-Content $stateFile -Raw)"
+          Check ($via -eq 'task') "update went through the task (no UAC)"
+          Check ((Get-ItemProperty $key).DisplayVersion -eq $ver) "task installed $ver"
+          Check ((Get-Content "$la\rankyoinker-update-log.txt" -Raw) -match 'Update erfolgreich \(ohne UAC\)') "waiter saw the new version running"
+          $procs = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*vry_log_server*' }
+          $owners = @($procs | ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User })
+          Write-Host "service owners: $($owners -join ', ')"
+          Check (-not ($owners -contains 'SYSTEM')) "service never runs as SYSTEM"
+          $sysStartup = "$env:SystemRoot\System32\config\systemprofile\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\vRY Log-Server.vbs"
+          Check (-not (Test-Path $sysStartup)) "no autostart in the SYSTEM profile"
+          Check (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\vRY Log-Server.vbs") "admin's autostart still there"
+          $task = $svc.GetFolder('\').GetTask('RankYoinker Updater')
+          Check ($task.Definition.Actions.Item(1).Arguments -notmatch 'ManifestFile') "install as SYSTEM re-registered the task (test arguments gone)"
+          Check ($task.GetSecurityDescriptor(4) -match ';;;AU\)') "task still startable by users"
+          $acl = icacls "$app\update" | Out-String
+          Write-Host $acl
+          Check (-not ($acl -match "Users|Everyone|Authenticated")) "work folder only for SYSTEM/admins"
+          Get-Content "$app\setup\update-setup.log" -ErrorAction SilentlyContinue | Select-Object -Last 8 | ForEach-Object { Write-Host "setup log: $_" }
+
+          # --- 6. uninstall removes the task ---
+          $u = Start-Process -FilePath "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
+          [void]$u.WaitForExit(300000)
+          Start-Sleep -Seconds 10
+          $gone = $false; try { [void]$svc.GetFolder('\').GetTask('RankYoinker Updater') } catch { $gone = $true }
+          Check $gone "uninstall removes the task"
+          Check (-not (Test-Path "$app\update")) "uninstall removes the work folder"
+
+          if ($fail) { throw "$fail check(s) failed" }

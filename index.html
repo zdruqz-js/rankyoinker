@@ -13012,7 +13012,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.7.2";
+const CURRENT_VERSION = "2.7.3-dev1";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -13155,6 +13155,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       .then(res => {
         updStopPoll();
         if (res && res.ok) {
+          if (res.silent) updSilent = true;
           updGo('install');
           updWaitNewVersion();
         } else {
@@ -13181,6 +13182,8 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     error: '<path d="M7 7l10 10"/><path d="M17 7 7 17"/>',
   };
   let updPollTimer = null, updStep = null, updShownIcon = null;
+  // 2.7.3-dev1: Update ueber die Windows-Aufgabe "RankYoinker Updater" -> keine UAC-Abfrage, kein Hinweis
+  let updSilent = false;
   // Jeder Schritt bleibt eine Mindestzeit stehen, auch wenn der Dienst schon weiter ist - das Prüfen
   // dauert real nur Millisekunden und wäre sonst nie zu sehen. updGo() merkt sich das Ziel,
   // updAdvance() läuft Schritt für Schritt dorthin (nie einen überspringen).
@@ -13274,7 +13277,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       '</div>');
     document.getElementById("ryUpdClose").addEventListener("click", closeUpdatePopup);
     document.getElementById("ryUpdRetry").addEventListener("click", () => runInstall(null, null, true));
-    updStep = null; updShownIcon = 'download';
+    updStep = null; updShownIcon = 'download'; updSilent = false;
     updQueueReset();
     updSet('download');
     updStopPoll();
@@ -13286,6 +13289,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       .then(r => r.json())
       .then(p => {
         if (!p || !p.ok || !updPollTimer) return;
+        if (p.silent) updSilent = true;
         if (p.phase === 'download') {
           if (updStep !== 'download') return;
           const li = document.querySelector('#updSteps li[data-s="download"] .us-meta');
@@ -13334,7 +13338,8 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       if (i < idx && li.dataset.s === 'download') li.querySelector('.us-meta').textContent = '';
     });
     const hint = document.getElementById('updHint');
-    if (hint && hint.hidden !== (step !== 'install')) updResize(() => { hint.hidden = step !== 'install'; });
+    const hideHint = step !== 'install' || updSilent;
+    if (hint && hint.hidden !== hideHint) updResize(() => { hint.hidden = hideHint; });
     const ring = document.getElementById('updRing');
     if (step === 'done') {
       // Ring läuft einmal grün voll
@@ -13391,7 +13396,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       if (el > 90000 && !slow) {
         slow = true;
         const st = document.getElementById('ryUpdStatus');
-        if (st) updResize(() => { st.textContent = window.ryT('update_slow'); });
+        if (st) updResize(() => { st.textContent = window.ryT(updSilent ? 'update_slow_silent' : 'update_slow'); });
       }
       if (el > 240000) { location.reload(); return; }
       setTimeout(tick, 1500);

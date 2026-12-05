@@ -22,7 +22,7 @@
 ; ------------------------------------------------------------------
 
 #define MyAppName "RankYoinker"
-#define MyAppVersion "2.7.2"
+#define MyAppVersion "2.7.3-dev1"
 #define MyAppPublisher "RankYoinker"
 #define MyAppURL "https://rankyoinker.de"
 
@@ -218,6 +218,10 @@ Source: "..\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion recursesubdirs cr
 Source: "install_all.py"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "uninstall_all.py"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "open_overlay.bat"; DestDir: "{app}\setup"; Flags: ignoreversion
+; Updates ohne UAC (2.7.3-dev1): Windows-Aufgabe "RankYoinker Updater" (SYSTEM), eingerichtet von
+; install_all.py ueber register_update_task.ps1, fuehrt update_task.ps1 aus - nur offizielle Installer
+Source: "update_task.ps1"; DestDir: "{app}\setup"; Flags: ignoreversion
+Source: "register_update_task.ps1"; DestDir: "{app}\setup"; Flags: ignoreversion
 ; Startmenue/Desktop "RankYoinker" (ab 2.5.0): oeffnet die Oberflaeche im
 ; Standardbrowser, siehe open_overlay_in_browser()
 Source: "..\open_app.vbs"; DestDir: "{app}"; Flags: ignoreversion
@@ -279,6 +283,10 @@ Filename: "{app}\python.exe"; Parameters: """{app}\setup\uninstall_all.py"""; \
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\logs"
+; Update-Aufgabe (2.7.3-dev1): Arbeitsordner (nur SYSTEM/Admins) + Statusdateien
+Type: filesandordirs; Name: "{app}\update"
+Type: files; Name: "{app}\setup\update-state.json"
+Type: files; Name: "{app}\setup\update-setup.log"
 Type: filesandordirs; Name: "{app}\__pycache__"
 ; Logs UND die transienten Update-Dateien (heruntergeladener Installer, Warte-
 ; Skript, Update-Log) leben seit dem Sicherheitsfix 2026-09-28 in

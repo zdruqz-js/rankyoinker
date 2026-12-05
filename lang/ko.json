@@ -194,6 +194,7 @@
     "update_done_title": "업데이트 완료",
     "update_done_text": "RankYoinker {version} 설치 완료 – 곧 페이지를 새로 고칩니다.",
     "update_slow": "평소보다 오래 걸립니다. Windows 확인 창을 승인했나요?",
+    "update_slow_silent": "평소보다 오래 걸리고 있어요 – 잠시만 기다려 주세요…",
     "update_failed_title": "업데이트 실패",
     "error_prefix": "오류: ",
     "unknown_short": "알 수 없음",

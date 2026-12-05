@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.2"
+APP_VERSION = "2.7.3-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -1382,29 +1382,80 @@ def check_pending_update():
     except Exception:
         return
     target = str(info.get("target") or "")
+    via = ""
+    try:
+        with open(UPDATE_VIA_PATH, "r", encoding="ascii", errors="replace") as f:
+            via = f.read().strip()[:60]
+        os.remove(UPDATE_VIA_PATH)
+    except OSError:
+        pass
+    if via:
+        # 2.7.3-dev1: lief das Update ueber die Windows-Aufgabe (ohne UAC) oder fiel es zurueck?
+        if via != "task":
+            record_feature("update_uac_fallback")
+        elif target == APP_VERSION:
+            record_feature("update_silent")
+        if via != "task":
+            report_error("update-task", "Update-Aufgabe nicht genutzt: %s (Ziel %s)" % (via, target))
     if not target or target == APP_VERSION:
         if target:
-            _ulog("Update auf %s erfolgreich (laeuft jetzt)." % target)
+            _ulog("Update auf %s erfolgreich (laeuft jetzt, Weg: %s)." % (target, via or "uac"))
         return
     if time.time() - float(info.get("at") or 0) > 6 * 3600:
         return                                # uralt, nicht mehr aussagekraeftig
-    msg = "Update auf %s fehlgeschlagen, es laeuft weiter %s" % (target, APP_VERSION)
+    msg = "Update auf %s fehlgeschlagen, es laeuft weiter %s (Weg: %s)" % (target, APP_VERSION, via or "uac")
     _ulog(msg + " (siehe rankyoinker-setup.log).")
     report_error("self-update", msg)
 
 
-def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, script, appdir, sha256=""):
+UPDATE_TASK_NAME = "RankYoinker Updater"
+UPDATE_VIA_PATH = os.path.join(DATA_DIR, "rankyoinker-update-via.txt")
+
+
+def _update_task_ready():
+    """Gibt es die Windows-Aufgabe "RankYoinker Updater" (seit 2.7.3-dev1, siehe setup/update_task.ps1)?
+    Dann installiert sie das Update als SYSTEM - ohne UAC-Abfrage. Sie sucht den Installer unter
+    <Profil>/AppData/Local/RankYoinker - bei umgeleitetem LOCALAPPDATA fände sie ihn nicht."""
+    if os.name != "nt":
+        return False
+    try:
+        prof = os.environ.get("USERPROFILE", "")
+        want = os.path.normcase(os.path.join(prof, "AppData", "Local", "RankYoinker"))
+        if not prof or os.path.normcase(os.path.abspath(DATA_DIR)) != want:
+            _ulog("Update-Aufgabe nicht nutzbar: Datenordner %s liegt nicht im Profil." % DATA_DIR)
+            return False
+        if not os.path.exists(os.path.join(BASE, "setup", "update_task.ps1")):
+            return False
+        r = _sp_run(["schtasks", "/Query", "/TN", UPDATE_TASK_NAME], capture_output=True, timeout=10,
+                    creationflags=CREATE_NO_WINDOW)
+        return r.returncode == 0
+    except Exception as e:
+        _ulog("Update-Aufgabe nicht pruefbar: %s: %s" % (type(e).__name__, e))
+        return False
+
+
+def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, script, appdir, sha256="",
+                       use_task=False, task_name=UPDATE_TASK_NAME, state_path="", via_path=""):
     """PowerShell-Warteskript fuer das Selbst-Update (siehe _trigger_self_update).
+
+    Seit 2.7.3-dev1 zuerst ueber die Windows-Aufgabe (SYSTEM, keine UAC-Abfrage): Aufgabe starten,
+    auf setup/update-state.json warten, danach den Dienst SELBST als Nutzer starten (der Installer
+    laeuft als SYSTEM und startet ihn absichtlich nicht). Startet die Aufgabe nicht oder lehnt sie ab,
+    bevor sie installiert hat -> wie bisher Installer mit UAC. Ergebnis ("task"/"uac:<grund>") in
+    via_path, check_pending_update meldet es.
 
     Laeuft unter Windows PowerShell 5.1 - also keine PS7-Syntax (kein ?:, ??, &&).
     """
     q = _ps_quote
+    restart = "if ((Test-Path -LiteralPath %s) -and (Test-Path -LiteralPath %s)) { Start-Process -FilePath %s -ArgumentList ('\"' + %s + '\"') -WorkingDirectory %s }" % (
+        q(pythonw), q(script), q(pythonw), q(script), q(appdir))
     return "\r\n".join([
         "$ErrorActionPreference = 'SilentlyContinue'",
         "$log = %s" % q(log_path),
         "function L([string]$m) { Add-Content -LiteralPath $log -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.ff') + '] ' + $m) -Encoding UTF8 }",
         "function Get-Status { try { return Invoke-RestMethod -Uri 'http://127.0.0.1:1101/status' -TimeoutSec 3 -UseBasicParsing } catch { return $null } }",
         "function Test-Installer { return [bool](Get-Process -Name 'rankyoinker-update*' -ErrorAction SilentlyContinue) }",
+        "function Read-State { try { return (Get-Content -LiteralPath %s -Raw -ErrorAction Stop | ConvertFrom-Json) } catch { return $null } }" % q(state_path or "-"),
         "$target = %s" % q(target),
         "L ('Update gestartet, warte auf PID %d...')" % int(pid),
         "try { Wait-Process -Id %d -Timeout 30 -ErrorAction Stop } catch { }" % int(pid),
@@ -1419,12 +1470,75 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
         "  if ($have -ne $want) {",
         "    L ('ABBRUCH: Installer nach der Pruefung veraendert (' + $have + ') - nichts gestartet.')",
         "    Remove-Item -LiteralPath %s -Force -ErrorAction SilentlyContinue" % q(installer),
-        "    if ((Test-Path -LiteralPath %s) -and (Test-Path -LiteralPath %s)) { Start-Process -FilePath %s -ArgumentList ('\"' + %s + '\"') -WorkingDirectory %s }" % (
-            q(pythonw), q(script), q(pythonw), q(script), q(appdir)),
+        "    " + restart,
         "    Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue",
         "    exit",
         "  }",
         "  L 'Hash direkt vor dem Start erneut geprueft - passt.'",
+        "}",
+        # --- 2.7.3-dev1: erst die Windows-Aufgabe (ohne UAC) ---
+        "$via = 'uac'",
+        "if (%s) {" % ("$true" if use_task else "$false"),
+        "  $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()",
+        "  L 'Starte die Update-Aufgabe (ohne UAC-Abfrage)...'",
+        "  $out = & schtasks.exe /Run /TN %s 2>&1" % q(task_name),
+        "  $rc = $LASTEXITCODE",
+        "  if ($rc -ne 0) {",
+        "    L ('Aufgabe liess sich nicht starten (rc ' + $rc + ': ' + ($out -join ' ') + ') - Installer mit UAC.')",
+        "    $via = 'uac:run'",
+        "  } else {",
+        "    $res = $null; $seen = $false; $begun = $false",
+        "    $deadline = (Get-Date).AddSeconds(30)",
+        "    while ((Get-Date) -lt $deadline) {",
+        "      $st = Read-State",
+        "      if ($st -and ([int64]$st.at -ge ($t0 - 5))) { $seen = $true; break }",
+        "      Start-Sleep -Milliseconds 500",
+        "    }",
+        "    if (-not $seen) {",
+        "      L 'Aufgabe hat nach 30 s nicht angefangen - Installer mit UAC.'",
+        "      $via = 'uac:nostart'",
+        "    } else {",
+        "      $deadline = (Get-Date).AddSeconds(900)",
+        "      while ((Get-Date) -lt $deadline) {",
+        "        $st = Read-State",
+        "        if ($st -and ([int64]$st.at -ge ($t0 - 5))) {",
+        "          if ([string]$st.phase -eq 'install') { if (-not $begun) { L ('Aufgabe installiert ' + [string]$st.version + ' ...') }; $begun = $true }",
+        "          if (@('done', 'error', 'rejected') -contains [string]$st.phase) { $res = $st; break }",
+        "        }",
+        "        Start-Sleep -Milliseconds 700",
+        "      }",
+        "      if (-not $res) {",
+        "        L 'Aufgabe nach 15 Min. nicht fertig - kein zweiter Installer, nur Sicherheitsnetz.'",
+        "        $via = 'task:timeout'",
+        "      } elseif ([string]$res.phase -eq 'done') {",
+        "        L ('Aufgabe fertig: Installer-Exit ' + [string]$res.code + ' (Version ' + [string]$res.version + ').')",
+        "        $via = 'task'",
+        "      } elseif ($begun -or ([int]$res.started -eq 1)) {",
+        "        L ('Aufgabe brach waehrend der Installation ab (' + [string]$res.why + ') - kein zweiter Installer.')",
+        "        $via = 'task:' + [string]$res.why",
+        "      } else {",
+        "        L ('Aufgabe lehnt ab (' + [string]$res.phase + '/' + [string]$res.why + ') - Installer mit UAC.')",
+        "        $via = 'uac:' + [string]$res.phase + '-' + [string]$res.why",
+        "      }",
+        "    }",
+        "  }",
+        "}",
+        "try { Set-Content -LiteralPath %s -Value $via -Encoding ASCII } catch { }" % q(via_path or "-"),
+        "if ($via -like 'task*') {",
+        # Der Installer lief als SYSTEM und startet den Dienst absichtlich nicht - das machen wir als Nutzer
+        "  if (-not (Get-Status)) { L 'Starte den Dienst als Nutzer...'; " + restart + " }",
+        "  $ok = $false",
+        "  $start = Get-Date",
+        "  while (((Get-Date) - $start).TotalSeconds -lt 90) {",
+        "    $s = Get-Status",
+        "    if ($s -and ([string]$s.appVersion -eq $target)) { $ok = $true; break }",
+        "    if ((((Get-Date) - $start).TotalSeconds -gt 25) -and -not $s) { L 'Dienst antwortet nicht - zweiter Startversuch.'; " + restart + "; Start-Sleep -Seconds 10 }",
+        "    Start-Sleep -Seconds 1",
+        "  }",
+        "  if ($ok) { L ('Update erfolgreich (ohne UAC): Version ' + $target + ' laeuft.') }",
+        "  else { $s = Get-Status; L ('UPDATE FEHLGESCHLAGEN (Aufgabe): es laeuft ' + [string]$s.appVersion + ' statt ' + $target + '. Installer-Log: ' + %s) }" % q(os.path.join(appdir, "setup", "update-setup.log")),
+        "  Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue",
+        "  exit",
         "}",
         "L ('Alter Prozess beendet, starte Installer (' + %s + ')...')" % q(installer),
         # /CLOSEAPPLICATIONS: der Restart Manager schliesst auch fremde Prozesse,
@@ -1454,8 +1568,7 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
         "    L 'Installer laeuft nach 240 s noch - kein Sicherheitsnetz, um ihn nicht zu stoeren.'",
         "  } else {",
         "    L 'Log-Server laeuft nicht und kein Installer mehr aktiv - starte Sicherheitsnetz direkt...'",
-        "    if ((Test-Path -LiteralPath %s) -and (Test-Path -LiteralPath %s)) { Start-Process -FilePath %s -ArgumentList ('\"' + %s + '\"') -WorkingDirectory %s }" % (
-            q(pythonw), q(script), q(pythonw), q(script), q(appdir)),
+        "    " + restart,
         "  }",
         "}",
         "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue",
@@ -1465,7 +1578,7 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
 
 # Fortschritt fuers Update-Fenster der Seite (2.5.8): /api/rankyoinker/self-update laeuft bis nach
 # Download + Pruefung; die Seite fragt nebenbei /api/rankyoinker/self-update/progress ab.
-_upd_prog = {"phase": "idle", "done": 0, "total": 0, "version": None, "at": 0.0}
+_upd_prog = {"phase": "idle", "done": 0, "total": 0, "version": None, "at": 0.0, "silent": False}
 
 
 def self_update_progress():
@@ -1475,7 +1588,7 @@ def self_update_progress():
 
 
 def trigger_self_update():
-    _upd_prog.update(phase="resolve", done=0, total=0, version=None, at=time.time())
+    _upd_prog.update(phase="resolve", done=0, total=0, version=None, at=time.time(), silent=False)
     res = _trigger_self_update()
     if isinstance(res, dict) and not res.get("ok"):
         _upd_prog.update(phase="error", at=time.time())
@@ -1491,7 +1604,11 @@ def _trigger_self_update():
         return {"ok": False, "error": "Konnte aktuelle Version nicht ermitteln."}
     download_url, expected_sha256, version = resolved
     _ulog(f"Update ausgeloest. version={version!r} downloadUrl={download_url!r} sha256={expected_sha256!r}")
-    _upd_prog.update(phase="download", version=version, at=time.time())
+    # 2.7.3-dev1: mit der Windows-Aufgabe "RankYoinker Updater" ohne UAC-Abfrage (die Seite blendet
+    # dann den UAC-Hinweis aus; lehnt die Aufgabe ab, faellt das Warteskript auf UAC zurueck)
+    silent = _update_task_ready()
+    _ulog("Update-Aufgabe vorhanden: %s" % silent)
+    _upd_prog.update(phase="download", version=version, at=time.time(), silent=silent)
 
     tmp_path = os.path.join(DATA_DIR, "rankyoinker-update.exe")
 
@@ -1623,9 +1740,16 @@ def _trigger_self_update():
     script_path = os.path.join(BASE, "vry_log_server.py")
     setup_log = os.path.join(DATA_DIR, "rankyoinker-setup.log")
     waiter_path = os.path.join(DATA_DIR, "rankyoinker-update-wait.ps1")
+    use_task = bool(_upd_prog.get("silent"))
     _write_update_pending(version)
+    try:
+        os.remove(UPDATE_VIA_PATH)
+    except OSError:
+        pass
     waiter_script = _update_waiter_ps1(my_pid, tmp_path, version, log_path, setup_log,
-                                       pythonw_path, script_path, BASE, sha256=actual)
+                                       pythonw_path, script_path, BASE, sha256=actual,
+                                       use_task=use_task, state_path=os.path.join(BASE, "setup", "update-state.json"),
+                                       via_path=UPDATE_VIA_PATH)
 
     try:
         # utf-8-sig: Windows PowerShell 5.1 liest .ps1 ohne BOM als ANSI -
@@ -1652,7 +1776,7 @@ def _trigger_self_update():
         os._exit(0)
 
     threading.Thread(target=_delayed_exit, daemon=True).start()
-    return {"ok": True}
+    return {"ok": True, "silent": use_task}
 # ===================================================================================
 
 

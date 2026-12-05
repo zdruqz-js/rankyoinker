@@ -194,6 +194,7 @@
     "update_done_title": "Update fertig",
     "update_done_text": "RankYoinker {version} ist installiert – die Seite lädt gleich neu.",
     "update_slow": "Dauert länger als üblich – hast du die Windows-Abfrage bestätigt?",
+    "update_slow_silent": "Dauert länger als sonst – einen Moment noch …",
     "update_failed_title": "Update fehlgeschlagen",
     "error_prefix": "Fehler: ",
     "unknown_short": "unbekannt",

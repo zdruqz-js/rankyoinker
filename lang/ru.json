@@ -193,6 +193,7 @@
     "update_done_title": "Обновление готово",
     "update_done_text": "RankYoinker {version} установлен – страница сейчас обновится.",
     "update_slow": "Дольше обычного – ты подтвердил окно Windows?",
+    "update_slow_silent": "Дольше обычного – ещё немного…",
     "update_failed_title": "Обновление не удалось",
     "error_prefix": "Ошибка: ",
     "unknown_short": "неизвестно",

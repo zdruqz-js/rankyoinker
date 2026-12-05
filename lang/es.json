@@ -193,6 +193,7 @@
     "update_done_title": "Actualización lista",
     "update_done_text": "RankYoinker {version} está instalado: la página se recargará enseguida.",
     "update_slow": "Tarda más de lo normal: ¿confirmaste el aviso de Windows?",
+    "update_slow_silent": "Tarda más de lo normal – un momento…",
     "update_failed_title": "La actualización falló",
     "error_prefix": "Error: ",
     "unknown_short": "desconocido",
