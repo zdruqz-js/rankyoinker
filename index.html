@@ -3411,6 +3411,14 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           <div class="cdrop" id="weaponDrop"></div>
         </div>
       </div>
+      <div class="set-glabel">Instalock</div>
+      <div class="set-group">
+        <button type="button" class="lol-toggle set-toggle set-row" id="ilAlwaysToggle" role="switch" aria-checked="false" hidden>
+          <span class="set-ic" data-ic="zap"></span>
+          <span class="st-txt"><span class="lbl" data-i18n="il_always">Instalock bleibt immer an</span><small data-i18n="il_always_hint">Keine Frage nach dem Match: sperrt deinen Agenten in jedem Match, bis du Instalock ausschaltest – auch nach einem Neustart.</small></span>
+          <span class="sw"></span>
+        </button>
+      </div>
     </section>
 
     <section class="set-sec" data-sec="display">
@@ -4495,6 +4503,30 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
         })
         .catch(() => {});
     }, 0);
+  })();
+
+  // "Instalock bleibt immer an" (2.7.4, Community-Wunsch): Stand liegt im Dienst (vry_instalock.json),
+  // darum auch am Handy schaltbar. Sichtbar erst, wenn der Dienst das Feld kennt.
+  (function initIlAlways(){
+    const btn = document.getElementById('ilAlwaysToggle');
+    if(!btn) return;
+    let on = false, busy = false;
+    const paint = () => { btn.classList.toggle('on', on); btn.setAttribute('aria-checked', on ? 'true' : 'false'); };
+    window.ryIlAlwaysSync = j => {
+      if(!j || typeof j.always !== 'boolean' || busy) return;
+      on = j.always; paint(); btn.hidden = false;
+    };
+    btn.addEventListener('click', () => {
+      on = !on; busy = true;
+      paint();
+      api('/api/instalock/always', {on})
+        .then(j => {
+          busy = false;
+          if(!j || !j.ok){ on = !on; paint(); return; }
+          if(typeof window.rySyncInstalock === 'function') window.rySyncInstalock();
+        })
+        .catch(() => { busy = false; on = !on; paint(); });
+    });
   })();
 
   // ================= PERFORMANCE-MODUS (2.5.4) =================
@@ -8621,7 +8653,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           <div class="il-ic">${svgIcon('zap', 19)}</div>
           <div><span class="eyebrow">VALORANT</span><h3>Instalock</h3></div>
         </div>
-        <p class="ap-sub">${t('instalock_desc')} ${t('instalock_desc_keep')}</p>
+        <p class="ap-sub">${t('instalock_desc')} ${t(ilLast && ilLast.always ? 'instalock_desc_always' : 'instalock_desc_keep')}</p>
         ${instalockOn ? `<div class="il-status">
           <span class="il-on" id="ilStatusLine">${ilLast && ilLast.on ? ilLineHtml(ilLast) : `${svgIcon('check', 12)} ${t('instalock_enabled_html', {name: esc(chosen)})}`}</span>
         </div>` : paused ? `<div class="il-status">
@@ -8798,9 +8830,9 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     const name = esc(picked || j.name || agentById[String(j.agent || instalockAgent || '').toLowerCase()] || '—');
     if(j.status === 'waiting') return `${svgIcon('loader', 12, 'spin')} ${t('instalock_locking_html', {name, s: (j.remaining || 0).toFixed(1)})}`;
     if(j.status === 'locked') return `${svgIcon('check', 12)} ${t('instalock_locked_html', {name})}`;
-    if(j.status === 'ingame') return `${svgIcon('check', 12)} ${t('instalock_ingame_html', {name})}`;
+    if(j.status === 'ingame') return `${svgIcon('check', 12)} ${t(j.always ? 'instalock_ingame_always_html' : 'instalock_ingame_html', {name})}`;
     if(j.status === 'ask') return `${svgIcon('clock', 12)} ${t('instalock_ask_open_html', {name})}`;
-    if(j.free > 1) return `${svgIcon('check', 12)} ${t('instalock_enabled_free_html', {name, n: j.free})}`;
+    if(j.free > 1 && !j.always) return `${svgIcon('check', 12)} ${t('instalock_enabled_free_html', {name, n: j.free})}`;
     return `${svgIcon('check', 12)} ${t('instalock_enabled_html', {name})}`;
   }
 
@@ -8861,6 +8893,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
       const prev = ilLast;
       ilGen = j.gen;
       ilLast = j;
+      if(typeof window.ryIlAlwaysSync === 'function') window.ryIlAlwaysSync(j);
       instalockOn = !!j.on;
       // Auf einer anderen Seite/einem anderen Tab scharf geschaltet? Übernehmen.
       if(j.on && j.agent && j.agent !== instalockAgent){
@@ -8884,6 +8917,9 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           const why = j.reason === 'closed' ? 'toast_instalock_paused_closed_msg'
             : j.reason === 'account' ? 'toast_instalock_paused_account_msg' : 'toast_instalock_paused_msg';
           toast('info', t('toast_instalock_paused'), t(why), {id:'il', dur:7000});
+        } else if(j.status === 'armed' && j.reason === 'lockfail' && prev && prev.status === 'waiting'){
+          // "bleibt immer an": Sperren schlug fehl, Instalock bleibt fürs nächste Match scharf
+          toast('error', t('toast_instalock_failed'), t('toast_instalock_failed_keep_msg', {msg: j.message || ''}), {id:'il', dur:8000});
         } else if(j.status === 'armed' && wasAsk){
           toast('success', t('toast_instalock_enabled'), j.free > 1
             ? t('toast_instalock_continue_free_msg', {name: j.name || '', n: j.free})
@@ -8907,6 +8943,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     });
   }
 
+  window.rySyncInstalock = syncInstalock;
   // Beim Laden übernehmen, was der Dienst gerade tut (Tab neu geöffnet, F5, …)
   syncInstalock().then(() => { if(instalockOn) startInstalockWatch(); });
   // Zurück im Tab: sofort nachziehen, statt auf den gedrosselten Poll zu warten
@@ -13012,7 +13049,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.7.3";
+const CURRENT_VERSION = "2.7.4";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)

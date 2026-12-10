@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.3"
+APP_VERSION = "2.7.4"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -6749,6 +6749,8 @@ _il = {
     "seen": False,        # VALORANT seit dem Scharfschalten laufend gesehen? (Schliessen -> Pause)
     "acctGen": 0,         # _account["gen"] beim Scharfschalten (Kontowechsel -> Pause)
     "reason": "",         # warum pausiert: noanswer | closed | account (Text in der Oberflaeche)
+    "always": False,      # Einstellung "Instalock bleibt immer an" (2.7.4, siehe unten)
+    "skip": None,         # nur "always": Auswahl, in der das Sperren schon fehlschlug (nicht nochmal)
 }
 _il_poll = {"ts": 0.0}
 _GAME_RUNNING = ("MENUS", "PREGAME", "INGAME")
@@ -6807,6 +6809,12 @@ IL_INGAME_MAX = 3 * 3600      # Sicherheitsnetz, falls das Matchende nie erkannt
 IL_ASK_MAX = 15 * 60          # so lange bleibt die Frage hoechstens offen, dann Pause
 IL_POPUP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "il_popup.py")
 
+# ---- "Instalock bleibt immer an" (2.7.4, Nutzerwunsch aus der Community) ----
+# Einstellung (Allgemein), gespeichert in vry_instalock.json ("always"), unabhaengig vom Scharfschalten.
+# An: keine Frage nach dem Match, kein Pausieren, wenn VALORANT geschlossen wird oder das Matchende
+# nicht erkannt wird, und ein scharfer Instalock ueberlebt auch einen Neustart des PCs. Ein
+# Kontowechsel pausiert weiterhin (2.6.1: anderes Konto = evtl. Agent nicht freigeschaltet).
+
 # Der Instalock lag bisher nur im Arbeitsspeicher: Wird der Dienst beendet
 # (Absturz, Update, Neustart), war das Scharfschalten still weg — man merkt es
 # erst, wenn in der Agentenauswahl nichts passiert. Darum liegt der Stand jetzt
@@ -6823,6 +6831,7 @@ def _il_save():
             "delay": _il["delay"], "jitter": _il["jitter"], "savedAt": time.time(),
             "status": _il["status"], "free": _il["free"], "ingameMatch": _il["ingameMatch"],
             "ingameAt": _il["ingameAt"], "askAt": _il["askAt"],
+            "always": bool(_il["always"]),
         })
     except Exception:
         pass
@@ -6837,7 +6846,12 @@ def _il_restore():
     darf ihn ueberleben.
     """
     data = _load_json(INSTALOCK_FILE)
-    if not isinstance(data, dict) or not data.get("agent"):
+    if not isinstance(data, dict):
+        return
+    always = bool(data.get("always"))
+    if not data.get("agent"):
+        with _il_lock:
+            _il["always"] = always
         return
     now = time.time()
     on, st = bool(data.get("on")), data.get("status")
@@ -6849,9 +6863,13 @@ def _il_restore():
         "match": None, "fireAt": 0.0, "planned": 0.0,
         "free": max(1, int(data.get("free") or 1)), "ingameMatch": None, "ingameAt": 0.0,
         "askAt": 0.0, "asked": False, "seen": False, "acctGen": _account["gen"], "reason": "",
+        "always": always,
     }
     ingame_at, ask_at = float(data.get("ingameAt") or 0), float(data.get("askAt") or 0)
-    if on and st == "ingame" and data.get("ingameMatch") and now - ingame_at < IL_INGAME_MAX:
+    if on and always:
+        # "Bleibt immer an": ohne Verfallszeit wieder scharf (auch nach einem PC-Neustart)
+        upd.update({"on": True, "status": "armed", "message": "Wartet auf die naechste Agentenauswahl."})
+    elif on and st == "ingame" and data.get("ingameMatch") and now - ingame_at < IL_INGAME_MAX:
         # Neustart mitten im Match (z.B. Update): nach dem Match trotzdem fragen
         upd.update({"on": True, "status": "ingame", "ingameMatch": data["ingameMatch"], "ingameAt": ingame_at})
     elif on and st == "ask" and now - ask_at < IL_ASK_MAX:
@@ -6896,6 +6914,7 @@ def instalock_state():
             "random": _il["agent"] == IL_RANDOM,
             "picked": _il.get("picked"), "pickedName": _il.get("pickedName") or "",
             "reason": _il["reason"],
+            "always": bool(_il["always"]),
         }
 
 
@@ -6915,7 +6934,7 @@ def instalock_arm(body):
             "jitter": IL_JITTER,
             "match": None, "fireAt": 0.0, "planned": 0.0, "status": "armed",
             "lockedAt": 0.0, "free": IL_FREE_YES, "ingameMatch": None, "ingameAt": 0.0,
-            "askAt": 0.0, "asked": False, "picked": None, "pickedName": "",
+            "askAt": 0.0, "asked": False, "picked": None, "pickedName": "", "skip": None,
             "seen": _game["state"] in _GAME_RUNNING, "acctGen": _account["gen"], "reason": "",
             "message": "Wartet auf die naechste Agentenauswahl.",
             "gen": _il["gen"] + 1,
@@ -6935,6 +6954,37 @@ def instalock_disarm():
         _il_save()
     _il_popup_close()
     return instalock_state()
+
+
+def instalock_set_always(on):
+    """Einstellung "Instalock bleibt immer an". Steht gerade die Frage nach dem Match offen,
+    gilt das Einschalten als "Ja"."""
+    on = bool(on)
+    with _il_lock:
+        changed = bool(_il["always"]) != on
+        _il["always"] = on
+        open_q = on and bool(_il["on"]) and _il["status"] == "ask"
+        if changed:
+            _il["gen"] += 1
+        _il_save()
+    if open_q:
+        instalock_answer("yes")
+    if on and changed:
+        record_feature("instalock_always")
+    return instalock_state()
+
+
+def _il_rearm(message):
+    """Wieder scharf fuer die naechste Agentenauswahl (Modus "bleibt immer an")."""
+    with _il_lock:
+        if not _il["on"]:
+            return
+        _il.update({"status": "armed", "match": None, "fireAt": 0.0, "planned": 0.0,
+                    "lockedAt": 0.0, "ingameMatch": None, "ingameAt": 0.0, "askAt": 0.0,
+                    "asked": False, "message": message, "reason": "", "gen": _il["gen"] + 1})
+        _il_save()
+    _il_popup_close()
+    _il_poll["ts"] = 0.0
 
 
 def _il_pause(message, reason="noanswer"):
@@ -7088,6 +7138,19 @@ def _il_finish(ok, message):
         _il_save()
 
 
+def _il_fail(mid, message):
+    """Sperren fehlgeschlagen. Normal: aus mit Fehler. Mit "bleibt immer an": scharf bleiben,
+    aber diese Auswahl auslassen (sonst wuerde er sofort wieder feuern)."""
+    with _il_lock:
+        if _il["on"] and _il["always"]:
+            _il.update({"status": "armed", "match": None, "fireAt": 0.0, "planned": 0.0,
+                        "lockedAt": 0.0, "skip": mid, "message": message, "reason": "lockfail",
+                        "at": time.time(), "gen": _il["gen"] + 1})
+            _il_save()
+            return
+    _il_finish(False, message)
+
+
 def _instalock_tick():
     with _il_lock:
         if not _il["on"]:
@@ -7099,6 +7162,7 @@ def _instalock_tick():
         free, ingame_mid, ingame_at = _il["free"], _il["ingameMatch"], _il["ingameAt"]
         ask_at, asked = _il["askAt"], _il["asked"]
         seen, acct_gen = _il["seen"], _il["acctGen"]
+        always = bool(_il["always"])
 
     # VALORANT neu gestartet oder Konto gewechselt: aus (bis 2.6.0 blieb ein scharfer Instalock
     # einfach an und sperrte im naechsten Spiel - auch auf dem anderen Konto). Nur ein Schliessen
@@ -7111,6 +7175,13 @@ def _instalock_tick():
         with _il_lock:
             _il["seen"] = True
     elif gst == "offline" and seen:
+        if always:
+            # bleibt scharf; laufende Auswahl/Match ist mit dem Schliessen vorbei
+            with _il_lock:
+                _il["seen"] = False
+            if status != "armed":
+                _il_rearm("VALORANT geschlossen — wartet auf die naechste Agentenauswahl.")
+            return
         _il_pause("VALORANT geschlossen — Instalock pausiert.", "closed")
         return
 
@@ -7132,7 +7203,9 @@ def _instalock_tick():
         with _il_lock:
             if not _il["on"] or _il["status"] != "armed":
                 return          # zwischenzeitlich abgeschaltet oder neu gesetzt
-            _il.update({"match": found, "fireAt": time.time() + wait,
+            if found == _il["skip"]:
+                return          # hier schlug das Sperren schon fehl ("bleibt immer an")
+            _il.update({"match": found, "skip": None, "reason": "", "fireAt": time.time() + wait,
                         "planned": wait, "status": "waiting",
                         "message": "Agentenauswahl erkannt — %s wird in %.1f s gesperrt."
                                    % (name or "Agent", wait),
@@ -7154,7 +7227,7 @@ def _instalock_tick():
             except Exception as e:
                 cands, err = [], "%s: %s" % (type(e).__name__, e)
             if not cands:
-                _il_finish(False, "Kein freier Agent fuer die Zufallswahl gefunden.")
+                _il_fail(mid, "Kein freier Agent fuer die Zufallswahl gefunden.")
                 return
         chosen = agent
         for i in range(IL_LOCK_TRIES):
@@ -7191,7 +7264,7 @@ def _instalock_tick():
                     _il_save()
                 _il_poll["ts"] = 0.0
                 return
-            _il_finish(False, err)
+            _il_fail(mid, err)
             return
         # Gesperrt — aber noch nicht sicher im echten Spiel: Wird das Match
         # gedodged, landet man zurück in einer neuen Agentenauswahl. Der
@@ -7208,7 +7281,10 @@ def _instalock_tick():
     if status == "locked":
         now = time.time()
         if now - locked_at > IL_LOCKED_TIMEOUT:
-            _il_finish(True, "%s gesperrt." % (name or "Agent"))
+            if always:
+                _il_rearm("Wartet auf die naechste Agentenauswahl.")
+            else:
+                _il_finish(True, "%s gesperrt." % (name or "Agent"))
             return
         if now - _il_poll["ts"] < IL_POLL:
             return
@@ -7264,7 +7340,10 @@ def _instalock_tick():
     if status == "ingame":
         now = time.time()
         if now - ingame_at > IL_INGAME_MAX:
-            _il_pause("Matchende nicht erkannt — Instalock pausiert.")
+            if always:
+                _il_rearm("Wartet auf die naechste Agentenauswahl.")
+            else:
+                _il_pause("Matchende nicht erkannt — Instalock pausiert.")
             return
         st, gmid, since = _game["state"], _game["matchId"], _game["since"]
         # Erst ein Wechsel NACH dem Spielstart zaehlt - der Waechter tickt nur alle 5 s
@@ -7272,16 +7351,20 @@ def _instalock_tick():
         if st == "unknown" or since <= ingame_at or (st == "INGAME" and gmid == ingame_mid):
             return
         if st == "offline":
-            _il_pause("VALORANT geschlossen — Instalock pausiert.", "closed")
+            if always:
+                _il_rearm("VALORANT geschlossen — wartet auf die naechste Agentenauswahl.")
+            else:
+                _il_pause("VALORANT geschlossen — Instalock pausiert.", "closed")
             return
-        left = free - 1
+        left = max(1, free) if always else free - 1
         with _il_lock:
             if not _il["on"] or _il["status"] != "ingame":
                 return
             if left > 0:
                 _il.update({"status": "armed", "free": left, "match": None, "fireAt": 0.0,
                             "planned": 0.0, "lockedAt": 0.0, "ingameMatch": None,
-                            "message": "Noch %d Match(es) ohne Nachfrage." % left,
+                            "message": ("Wartet auf die naechste Agentenauswahl." if always
+                                        else "Noch %d Match(es) ohne Nachfrage." % left),
                             "gen": _il["gen"] + 1})
             else:
                 _il.update({"status": "ask", "free": 0, "askAt": now, "asked": False,
@@ -15159,6 +15242,8 @@ class Handler(BaseHTTPRequestHandler):
             self._safe(instalock_disarm)
         elif path == "/api/instalock/answer":
             self._safe(lambda: instalock_answer(str(body.get("answer") or "")))
+        elif path == "/api/instalock/always":
+            self._safe(lambda: instalock_set_always(body.get("on")))
         elif path == "/api/ovl/action":
             if self._ovl_check():
                 self._safe(lambda: ovl_action(body))
