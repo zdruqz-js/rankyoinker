@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.6"
+APP_VERSION = "2.7.7-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -1314,6 +1314,24 @@ VERSION_CHECK_URL = "https://rankyoinker.de/api/version"
 GITHUB_RELEASE_BASE = "https://github.com/zdruqz-js/rankyoinker/releases/download"
 
 
+def _update_channel():
+    try:
+        cfg = _load_json(CONFIG_JSON_FILE)
+        if str((cfg or {}).get("updateChannel", "stable")).lower() == "dev":
+            return "dev"
+    except Exception:
+        pass
+    return "stable"
+
+
+def _fetch_version_info():
+    """(Kanal, Antwort von rankyoinker.de/api/version) - Antwort None bei Fehler."""
+    channel = _update_channel()
+    url = VERSION_CHECK_URL + ("?channel=dev" if channel == "dev" else "")
+    status, j = _http(url, {"User-Agent": "RankYoinker-Updater"})
+    return channel, (j if status == 200 and isinstance(j, dict) else None)
+
+
 def _resolve_official_update():
     """Ermittelt downloadUrl + Hash SELBST per eigenem, echtem HTTPS-Aufruf an
     rankyoinker.de - nimmt sie NICHT mehr vom Aufrufer entgegen (der frueher
@@ -1332,16 +1350,8 @@ def _resolve_official_update():
     Release-URL veroeffentlichen (siehe Sigstore-Attestation im Repo), statt
     nur irgendeine beliebige URL angeben zu koennen.
     """
-    channel = "stable"
-    try:
-        cfg = _load_json(CONFIG_JSON_FILE)
-        if str((cfg or {}).get("updateChannel", "stable")).lower() == "dev":
-            channel = "dev"
-    except Exception:
-        pass
-    url = VERSION_CHECK_URL + ("?channel=dev" if channel == "dev" else "")
-    status, j = _http(url, {"User-Agent": "RankYoinker-Updater"})
-    if status != 200 or not j or not j.get("version") or not j.get("sha256"):
+    j = _fetch_version_info()[1]
+    if not j or not j.get("version") or not j.get("sha256"):
         return None
     version = str(j["version"])
     filename = "RankYoinker-SetupV%s.exe" % version
@@ -1360,7 +1370,8 @@ UPDATE_PENDING_PATH = os.path.join(DATA_DIR, "rankyoinker-update-pending.json")
 def _write_update_pending(version):
     """Merkt sich das Update-Ziel - der naechste Start prueft, ob es geklappt hat."""
     try:
-        _save_json(UPDATE_PENDING_PATH, {"target": str(version), "from": APP_VERSION, "at": int(time.time())})
+        _save_json(UPDATE_PENDING_PATH, {"target": str(version), "from": APP_VERSION, "at": int(time.time()),
+                                         "auto": bool(_auto_upd.get("firing")), "sim": bool(_auto_upd.get("sim"))})
     except Exception:
         pass
 
@@ -1397,6 +1408,12 @@ def check_pending_update():
             record_feature("update_silent")
         if via != "task":
             report_error("update-task", "Update-Aufgabe nicht genutzt: %s (Ziel %s)" % (via, target))
+    if info.get("auto") and target:
+        # 2.7.7: Auto-Update bei grossem Rueckstand - Overlay zeigt einmal "automatisch aktualisiert"
+        record_feature("update_auto_ok" if target == APP_VERSION else "update_auto_failed")
+        if target == APP_VERSION:
+            _auto_upd["done"] = {"from": str(info.get("from") or ""), "to": target, "at": time.time(),
+                                 "sim": bool(info.get("sim"))}
     if not target or target == APP_VERSION:
         if target:
             _ulog("Update auf %s erfolgreich (laeuft jetzt, Weg: %s)." % (target, via or "uac"))
@@ -1777,6 +1794,174 @@ def _trigger_self_update():
 
     threading.Thread(target=_delayed_exit, daemon=True).start()
     return {"ok": True, "silent": use_task}
+
+# ---- Auto-Update bei grossem Rueckstand (2.7.7-dev1, Nutzerwunsch) ----
+# Wer mindestens AUTO_UPDATE_MIN_BEHIND stabile Versionen hinterher ist, wird ohne Klick aktualisiert:
+# - die Liste der stabilen Versionen kommt von rankyoinker.de (/api/version -> stableHistory),
+#   dort auch der Notschalter autoUpdate {enabled, minBehind} (fehlt er -> aus)
+# - nur ueber die Windows-Aufgabe (ohne UAC, siehe _update_task_ready) - nie ein ueberraschendes UAC-Fenster
+# - nie in Agentenauswahl/Match (VALORANT) bzw. Champ Select/Partie (League), erst AUTO_UPDATE_QUIET s danach
+# - AUTO_UPDATE_NOTICE s Vorwarnung, das Overlay zeigt einen Countdown mit "Jetzt"
+# - Test: POST /api/rankyoinker/auto-update {"action": "simulate", "behind": 6} tut so, als waere man
+#   6 Versionen hinterher (nur im Speicher). Gibt es keine neuere Version -> Probelauf ohne Installation.
+AUTO_UPDATE_MIN_BEHIND = 5
+AUTO_UPDATE_FIRST = 90          # s nach dem Start bis zur ersten Pruefung
+AUTO_UPDATE_EVERY = 30 * 60     # s zwischen zwei Pruefungen
+AUTO_UPDATE_POLL = 15           # s, solange gewartet/gezaehlt wird
+AUTO_UPDATE_NOTICE = 60         # s Vorwarnung
+AUTO_UPDATE_QUIET = 120         # s Ruhe nach einem Zustandswechsel im Spiel
+_LOL_BUSY_PHASES = ("ReadyCheck", "ChampSelect", "GameStart", "InProgress", "Reconnect", "WaitingForStats")
+_auto_upd = {"state": "idle", "behind": 0, "min": AUTO_UPDATE_MIN_BEHIND, "target": None, "why": "", "due": 0.0,
+             "checked": 0.0, "sim": 0, "dry": False, "firing": False, "done": None, "enabled": None}
+_auto_upd_wake = threading.Event()
+
+
+def _ver_parse(v):
+    m = re.match(r"^([0-9.]+)(?:-dev(\d*))?", str(v or "0").strip())
+    if not m:
+        return ((0,), float("inf"))
+    nums = tuple(int(x) if x.isdigit() else 0 for x in m.group(1).split("."))
+    dev = float("inf") if m.group(2) is None else float(int(m.group(2) or 0))
+    return nums, dev
+
+
+def _ver_newer(remote, local):
+    """Wie isNewer() im Overlay: Zahlen, dann -devN < stable."""
+    (rn, rd), (ln, ld) = _ver_parse(remote), _ver_parse(local)
+    n = max(len(rn), len(ln))
+    rn, ln = rn + (0,) * (n - len(rn)), ln + (0,) * (n - len(ln))
+    if rn != ln:
+        return rn > ln
+    return rd > ld
+
+
+def _auto_update_blocker(now):
+    """Grund, gerade NICHT zu aktualisieren ("" = jetzt waere ok)."""
+    if _upd_prog.get("phase") in ("resolve", "download", "verify", "install") and now - _upd_prog.get("at", 0) < 600:
+        return "update-running"
+    st = _game.get("state")
+    if st in ("PREGAME", "INGAME"):
+        return "valorant-" + st.lower()
+    if st not in ("offline", "unknown") and now - (_game.get("since") or 0) < AUTO_UPDATE_QUIET:
+        return "valorant-settling"
+    if _image_running(LOL_GAME_PROC):
+        return "lol-game"
+    if _image_running("LeagueClientUx.exe"):
+        try:
+            status, phase = lcu_get("/lol-gameflow/v1/gameflow-phase")
+            if status == 200 and str(phase) in _LOL_BUSY_PHASES:
+                return "lol-" + str(phase).lower()
+        except Exception:
+            pass
+    return ""
+
+
+def _auto_update_tick():
+    a, now = _auto_upd, time.time()
+    if a["state"] in ("idle", "ok", "off", "nouac", "dry-done", "error") and now - a["checked"] < AUTO_UPDATE_EVERY:
+        return
+    if a["state"] not in ("wait", "notice") or now - a["checked"] >= AUTO_UPDATE_EVERY:
+        a["checked"] = now
+        channel, j = _fetch_version_info()
+        if not j:
+            a.update(state="error", why="version-info")
+            return
+        cfg = j.get("autoUpdate") if isinstance(j.get("autoUpdate"), dict) else {}
+        hist = [str(v) for v in (j.get("stableHistory") or []) if isinstance(v, str)][:60]
+        a["enabled"] = bool(cfg.get("enabled"))
+        try:
+            a["min"] = max(3, int(cfg.get("minBehind", AUTO_UPDATE_MIN_BEHIND)))
+        except (TypeError, ValueError):
+            a["min"] = AUTO_UPDATE_MIN_BEHIND
+        behind = sum(1 for v in hist if _ver_newer(v, APP_VERSION))
+        a["behind"] = max(behind, a["sim"])
+        target = str(j.get("version") or "")
+        a["target"] = target if target and _ver_newer(target, APP_VERSION) else None
+        a["dry"] = bool(a["sim"]) and not a["target"]
+        if a["dry"]:
+            a["target"] = target or None
+    if not a["enabled"] and not a["sim"]:
+        a.update(state="off", why="server")
+        return
+    if a["behind"] < a["min"]:
+        a.update(state="ok", why="")
+        return
+    if not a["target"]:
+        a.update(state="ok", why="no-target")
+        return
+    why = _auto_update_blocker(now)
+    if why:
+        if a["state"] != "wait":
+            _ulog("Auto-Update wartet (%s), %d Versionen hinterher." % (why, a["behind"]))
+        a.update(state="wait", why=why, due=0.0)
+        return
+    if not a["dry"] and not _update_task_ready():
+        if a["state"] != "nouac":
+            record_feature("update_auto_nouac")
+            _ulog("Auto-Update ausgelassen: keine Update-Aufgabe (wuerde UAC brauchen).")
+        a.update(state="nouac", why="no-task")
+        return
+    if a["state"] != "notice":
+        a.update(state="notice", why="", due=now + AUTO_UPDATE_NOTICE)
+        _ulog("Auto-Update angekuendigt: %s -> %s in %d s (%d hinterher%s)." % (
+            APP_VERSION, a["target"], AUTO_UPDATE_NOTICE, a["behind"], ", Simulation" if a["sim"] else ""))
+        return
+    if now < a["due"]:
+        return
+    if a["dry"]:
+        record_feature("update_auto_sim")
+        _ulog("Auto-Update-Probelauf fertig: haette jetzt auf %s aktualisiert (keine neuere Version)." % a["target"])
+        a.update(state="dry-done", why="", sim=0, done={"from": APP_VERSION, "to": a["target"], "at": now,
+                                                        "sim": True, "dry": True})
+        return
+    record_feature("update_auto")
+    a.update(state="updating", firing=True)
+    _ulog("Auto-Update startet: %s -> %s." % (APP_VERSION, a["target"]))
+    res = trigger_self_update()
+    if not (isinstance(res, dict) and res.get("ok")):
+        a.update(state="error", why=str((res or {}).get("error") or "start")[:80], firing=False)
+        report_error("auto-update", a["why"])
+
+
+def _auto_update_loop():
+    time.sleep(AUTO_UPDATE_FIRST)
+    while True:
+        try:
+            _auto_update_tick()
+        except Exception as e:
+            _auto_upd.update(state="error", why=type(e).__name__)
+            report_error("auto-update", e)
+        busy = _auto_upd["state"] in ("wait", "notice")
+        _auto_upd_wake.wait(AUTO_UPDATE_POLL if busy else AUTO_UPDATE_EVERY)
+        _auto_upd_wake.clear()
+
+
+def auto_update_state():
+    a = dict(_auto_upd)
+    a.pop("firing", None)
+    a.update(ok=True, version=APP_VERSION, left=max(0, int(a["due"] - time.time())) if a["state"] == "notice" else 0)
+    return a
+
+
+def auto_update_action(body):
+    act = str((body or {}).get("action") or "")
+    if act == "simulate":
+        try:
+            n = int((body or {}).get("behind", 6))
+        except (TypeError, ValueError):
+            n = 6
+        _auto_upd.update(sim=max(0, min(n, 50)), state="idle", checked=0.0, due=0.0, done=None)
+        _ulog("Auto-Update-Simulation: %d Versionen Rueckstand." % _auto_upd["sim"])
+    elif act == "stop":
+        _auto_upd.update(sim=0, state="idle", checked=0.0, due=0.0)
+    elif act == "now" and _auto_upd["state"] == "notice":
+        _auto_upd["due"] = time.time()
+    elif act == "seen":
+        _auto_upd["done"] = None
+    else:
+        return {"ok": False, "error": "action"}
+    _auto_upd_wake.set()
+    return auto_update_state()
 # ===================================================================================
 
 
@@ -15707,6 +15892,10 @@ class Handler(BaseHTTPRequestHandler):
             # welche Datei als "verifiziert" gilt.
             if self._local_only():
                 self._safe(trigger_self_update)
+        elif path == "/api/rankyoinker/auto-update":
+            # Auto-Update: simulieren / stoppen / sofort / gesehen - nur vom PC selbst
+            if self._local_only():
+                self._safe(lambda: auto_update_action(body))
 
         # /start, /shutdown, /stop waren frueher GET-Endpunkte - fuer den
         # lokalen PC-Aufrufer inzwischen egal (der braucht seit dem 2026-09-28
@@ -15900,6 +16089,10 @@ class Handler(BaseHTTPRequestHandler):
             out.update(proc_state())
             out.update(account_state())
             self._json(out)
+
+        elif path == "/api/rankyoinker/auto-update":
+            if self._local_only():
+                self._safe(auto_update_state)
 
         elif path == "/api/rankyoinker/self-update/progress":
             # Fortschritt des laufenden Updates (Download in Bytes, Phase) fuers Update-Fenster
@@ -16640,6 +16833,8 @@ if __name__ == "__main__":
     threading.Thread(target=_active_user_heartbeat, daemon=True).start()
     # RankYoinker: Account+Feature-Bericht alle 5 Minuten fürs Admin-Dashboard
     threading.Thread(target=_client_report_loop, daemon=True).start()
+    # Auto-Update bei grossem Rueckstand (2.7.7)
+    threading.Thread(target=_auto_update_loop, daemon=True).start()
     # System-Tray-Icon (Doppelklick öffnet die Seite, Rechtsklick zeigt ein
     # Menü) - siehe _run_tray_icon weiter oben für die Begründung, warum das
     # in einem eigenen Thread statt im Haupt-Thread läuft.

@@ -3771,6 +3771,10 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           <span class="st-txt"><span class="lbl" data-i18n="update_channel_dev">Dev-Versionen erhalten</span><small data-i18n="update_channel_dev_hint">Neue Funktionen vorab testen – können Fehler haben. Aus: nur stabile Versionen.</small></span>
           <span class="sw"></span>
         </button>
+        <button type="button" class="set-row set-link" id="autoUpdTestBtn" hidden>
+          <span class="set-ic" data-ic="refresh"></span>
+          <span class="st-txt"><span class="lbl" data-i18n="autoupd_test">Auto-Update testen</span><small data-i18n="autoupd_test_hint">Tut so, als wärst du 6 Versionen hinterher – aktualisiert nach 60 s ohne Nachfrage</small></span>
+        </button>
         <button type="button" class="set-row set-link" id="problemBtn">
           <span class="set-ic" data-ic="bug"></span>
           <span class="st-txt"><span class="lbl" data-i18n="problem_report">Problem melden</span><small data-i18n="set_problem_hint">Fehler beschreiben und Diagnose mitschicken</small></span>
@@ -4707,6 +4711,60 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
         })
         .catch(() => {});
     }, 0);
+  })();
+
+  // Auto-Update bei großem Rückstand (2.7.7-dev1): der Dienst entscheidet (_auto_update_tick), die Seite
+  // zeigt nur den Countdown ("Jetzt"), danach einmal "automatisch aktualisiert". Test-Knopf nur in Dev-Builds.
+  (function initAutoUpdate(){
+    if(ON_PHONE) return;
+    const btn = document.getElementById('autoUpdTestBtn');
+    let tickTimer = 0, shownDone = '', noticeKey = '';
+    const URL_ = '/api/rankyoinker/auto-update';
+    function countdown(st){
+      clearInterval(tickTimer);
+      const end = Date.now() + (st.left || 0) * 1000;
+      const msg = () => t(st.dry ? 'autoupd_notice_dry' : 'autoupd_notice', {n: st.behind, to: st.target || '?', s: Math.max(0, Math.ceil((end - Date.now()) / 1000))});
+      const el = toast('info', t('autoupd_title'), msg(), {id: 'autoupd', dur: 0,
+        action: {label: t('autoupd_now'), fn: () => api(URL_, {action: 'now'}).then(paint).catch(() => {})}});
+      tickTimer = setInterval(() => {
+        const m = el && el.querySelector('.tmsg');
+        if(!m || !el.isConnected){ clearInterval(tickTimer); return; }
+        m.textContent = msg();
+      }, 1000);
+    }
+    function paint(st){
+      if(!st || !st.ok) return;
+      const key = st.state === 'notice' ? st.target + '|' + Math.round(Date.now() / 1000 + st.left) : '';
+      if(st.state === 'notice' && Math.abs((+noticeKey.split('|')[1] || 0) - (+key.split('|')[1])) > 3) countdown(st);
+      noticeKey = key || '';
+      if(st.done && shownDone !== String(st.done.at)){
+        shownDone = String(st.done.at);
+        toast('success', t('autoupd_title'), t(st.done.dry ? 'autoupd_dry_done' : 'autoupd_done', {from: st.done.from, to: st.done.to}), {dur: 12000});
+        api(URL_, {action: 'seen'}).catch(() => {});
+      }
+    }
+    function poll(){
+      fetch(LOG_URL + URL_, {cache: 'no-store'}).then(r => r.json()).then(st => {
+        if(!st || !st.ok) return;
+        if(btn && /-dev/.test(CURRENT_VERSION)) btn.hidden = false;
+        paint(st);
+      }).catch(() => {});
+    }
+    if(btn) btn.addEventListener('click', () => {
+      api(URL_, {action: 'simulate', behind: 6}).then(() => {
+        toast('info', t('autoupd_title'), t('autoupd_test_started'), {dur: 7000});
+        // der Dienst prueft sofort; Ergebnis (Countdown oder Wartegrund) kurz danach holen
+        setTimeout(() => fetch(LOG_URL + URL_, {cache: 'no-store'}).then(r => r.json()).then(st => {
+          if(!st || !st.ok) return;
+          if(st.state === 'wait') toast('warn', t('autoupd_title'), t('autoupd_wait', {why: st.why}), {dur: 9000});
+          else if(st.state === 'nouac') toast('error', t('autoupd_title'), t('autoupd_nouac'), {dur: 9000});
+          else if(st.state === 'error') toast('error', t('autoupd_title'), st.why || 'error', {dur: 9000});
+          else paint(st);
+        }).catch(() => {}), 2500);
+      }).catch(() => {});
+    });
+    setTimeout(poll, 4000);
+    setInterval(poll, 15000);
   })();
 
   // "Instalock bleibt immer an" (2.7.4, Community-Wunsch): Stand liegt im Dienst (vry_instalock.json),
@@ -13460,7 +13518,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.7.6";
+const CURRENT_VERSION = "2.7.7-dev1";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
