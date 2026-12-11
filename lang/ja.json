@@ -934,7 +934,6 @@
     "chatfx_loops": "繰り返し",
     "chatfx_loops_hint": "アニメーションの再生回数（Riotが受け付ける編集は1メッセージにつき最大40回）。",
     "chatfx_cmds": "コマンド",
-    "chatfx_cmds_hint": "コマンドをクリックでプレビュー、スイッチで非表示。多くは後ろにテキストを付けられます（例：;crown MVP）。",
     "chatfx_credit": "アニメーション：dsk.wtf（RankYoinkerチーム）、RankYoinker向けに拡張。",
     "chatfx_status_wait": "Riot Clientを待っています …",
     "chatfx_status_norc": "VALORANTを起動してください。Riot ClientはRankYoinker経由で自動的に起動します。",
@@ -955,6 +954,15 @@
     "chatfx_toast_on_msg": "試合チャットで ;help と入力すると、連絡先「RankYoinker」が全コマンドを送ってくれます。",
     "risk_fact_chatfx": "編集したメッセージを自動でRiotのチャットに送ります。スパムは通報やチャット制限につながることがあるので、ほどほどに使ってください。",
     "risk_fact_chatfx_who": "初期設定では自分のコマンドだけが実行されます。全体チャットの敵は何も実行できません。",
-    "chat_fx_help_dm": "チャットアニメーション – 試合・チーム・パーティーチャットで入力：{cmds}"
+    "chat_fx_help_dm": "チャットアニメーション – 試合・チーム・パーティーチャットで入力：{cmds}",
+    "chatfx_all": "すべて",
+    "chatfx_search": "コマンドを検索 …",
+    "chatfx_none": "コマンドが見つかりません。",
+    "chatfx_keys": "↑ ↓ で移動 · スペースでオン/オフ",
+    "chatfx_type_in_chat": "チャットに入力",
+    "chatfx_copy": "コピー",
+    "chatfx_copied": "コピーしました",
+    "chatfx_cmd_active": "このコマンドを使う",
+    "chatfx_options": "オプション"
   }
 }

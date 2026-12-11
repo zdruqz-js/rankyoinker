@@ -935,7 +935,6 @@
     "chatfx_loops": "Powtórzenia",
     "chatfx_loops_hint": "Ile razy odtwarza się animacja (Riot przyjmuje maks. 40 zmian na wiadomość).",
     "chatfx_cmds": "Komendy",
-    "chatfx_cmds_hint": "Kliknij komendę, aby zobaczyć podgląd, przełącznik ją ukrywa. Większość przyjmuje tekst, np. ;crown MVP.",
     "chatfx_credit": "Animacje autorstwa dsk.wtf (zespół RankYoinker), rozszerzone dla RankYoinker.",
     "chatfx_status_wait": "Czekam na Riot Client …",
     "chatfx_status_norc": "Uruchom VALORANT – Riot Client zostanie automatycznie uruchomiony przez RankYoinker.",
@@ -956,6 +955,15 @@
     "chatfx_toast_on_msg": "Wpisz ;help na czacie meczu, a kontakt „RankYoinker” wyśle Ci wszystkie komendy.",
     "risk_fact_chatfx": "Automatycznie wysyła edytowane wiadomości na czat Riot. Spam może prowadzić do zgłoszeń i blokad czatu – używaj z umiarem.",
     "risk_fact_chatfx_who": "Domyślnie uruchamiają tylko Twoje własne komendy. Przeciwnicy na czacie ogólnym nigdy niczego nie uruchomią.",
-    "chat_fx_help_dm": "Animacje czatu – wpisz na czacie meczu, drużyny lub party: {cmds}"
+    "chat_fx_help_dm": "Animacje czatu – wpisz na czacie meczu, drużyny lub party: {cmds}",
+    "chatfx_all": "Wszystkie",
+    "chatfx_search": "Szukaj komendy …",
+    "chatfx_none": "Nie znaleziono komendy.",
+    "chatfx_keys": "↑ ↓ przeglądaj · Spacja wł./wył.",
+    "chatfx_type_in_chat": "Wpisz na czacie",
+    "chatfx_copy": "Kopiuj",
+    "chatfx_copied": "Skopiowano",
+    "chatfx_cmd_active": "Używaj tej komendy",
+    "chatfx_options": "Opcje"
   }
 }

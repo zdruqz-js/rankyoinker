@@ -934,7 +934,6 @@
     "chatfx_loops": "Repetições",
     "chatfx_loops_hint": "Quantas vezes uma animação roda (a Riot aceita no máximo 40 edições por mensagem).",
     "chatfx_cmds": "Comandos",
-    "chatfx_cmds_hint": "Clique num comando para ver a prévia, o botão o esconde. A maioria aceita um texto depois, por ex. ;crown MVP.",
     "chatfx_credit": "Animações de dsk.wtf (equipe RankYoinker), ampliadas para o RankYoinker.",
     "chatfx_status_wait": "Aguardando o Riot Client …",
     "chatfx_status_norc": "Abra o VALORANT – o Riot Client é iniciado automaticamente pelo RankYoinker.",
@@ -955,6 +954,15 @@
     "chatfx_toast_on_msg": "Digite ;help no chat da partida e o contato “RankYoinker” te envia todos os comandos.",
     "risk_fact_chatfx": "Envia automaticamente mensagens editadas para o chat da Riot. Spam pode levar a denúncias e bloqueios de chat – use com moderação.",
     "risk_fact_chatfx_who": "Por padrão, só os seus próprios comandos ativam algo. Inimigos no chat geral nunca podem ativar nada.",
-    "chat_fx_help_dm": "Animações do chat – digite no chat da partida, do time ou do grupo: {cmds}"
+    "chat_fx_help_dm": "Animações do chat – digite no chat da partida, do time ou do grupo: {cmds}",
+    "chatfx_all": "Todos",
+    "chatfx_search": "Buscar comando …",
+    "chatfx_none": "Nenhum comando encontrado.",
+    "chatfx_keys": "↑ ↓ navegar · Espaço liga/desliga",
+    "chatfx_type_in_chat": "Digite no chat",
+    "chatfx_copy": "Copiar",
+    "chatfx_copied": "Copiado",
+    "chatfx_cmd_active": "Usar este comando",
+    "chatfx_options": "Opções"
   }
 }

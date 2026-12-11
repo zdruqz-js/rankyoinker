@@ -934,7 +934,6 @@
     "chatfx_loops": "Tekrar",
     "chatfx_loops_hint": "Bir animasyonun kaç kez oynatılacağı (Riot mesaj başına en fazla 40 değişiklik kabul eder).",
     "chatfx_cmds": "Komutlar",
-    "chatfx_cmds_hint": "Önizleme için bir komuta tıkla, anahtar onu gizler. Çoğu arkasına bir metin alır, örn. ;crown MVP.",
     "chatfx_credit": "Animasyonlar dsk.wtf (RankYoinker ekibi) tarafından, RankYoinker için genişletildi.",
     "chatfx_status_wait": "Riot Client bekleniyor …",
     "chatfx_status_norc": "VALORANT'ı başlat – Riot Client otomatik olarak RankYoinker üzerinden başlatılır.",
@@ -955,6 +954,15 @@
     "chatfx_toast_on_msg": "Maç sohbetine ;help yaz, “RankYoinker” kişisi sana tüm komutları gönderir.",
     "risk_fact_chatfx": "Riot sohbetine otomatik olarak düzenlenmiş mesajlar gönderir. Spam şikâyetlere ve sohbet yasaklarına yol açabilir – ölçülü kullan.",
     "risk_fact_chatfx_who": "Varsayılan olarak yalnızca kendi komutların bir şey tetikler. Genel sohbetteki rakipler asla bir şey tetikleyemez.",
-    "chat_fx_help_dm": "Sohbet animasyonları – maç, takım veya parti sohbetine yaz: {cmds}"
+    "chat_fx_help_dm": "Sohbet animasyonları – maç, takım veya parti sohbetine yaz: {cmds}",
+    "chatfx_all": "Tümü",
+    "chatfx_search": "Komut ara …",
+    "chatfx_none": "Komut bulunamadı.",
+    "chatfx_keys": "↑ ↓ gezin · Boşluk aç/kapat",
+    "chatfx_type_in_chat": "Sohbete yaz",
+    "chatfx_copy": "Kopyala",
+    "chatfx_copied": "Kopyalandı",
+    "chatfx_cmd_active": "Bu komutu kullan",
+    "chatfx_options": "Seçenekler"
   }
 }

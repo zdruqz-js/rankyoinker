@@ -935,7 +935,6 @@
     "chatfx_loops": "반복",
     "chatfx_loops_hint": "애니메이션 재생 횟수 (Riot은 메시지당 최대 40번의 수정만 받습니다).",
     "chatfx_cmds": "명령어",
-    "chatfx_cmds_hint": "명령어를 클릭하면 미리보기, 스위치로 숨깁니다. 대부분 뒤에 텍스트를 붙일 수 있어요. 예: ;crown MVP",
     "chatfx_credit": "애니메이션 제작: dsk.wtf (RankYoinker 팀), RankYoinker용으로 확장.",
     "chatfx_status_wait": "Riot Client 대기 중 …",
     "chatfx_status_norc": "VALORANT를 실행하세요 – Riot Client가 RankYoinker를 통해 자동으로 실행됩니다.",
@@ -956,6 +955,15 @@
     "chatfx_toast_on_msg": "매치 채팅에 ;help 를 입력하면 “RankYoinker” 연락처가 모든 명령어를 보내줍니다.",
     "risk_fact_chatfx": "Riot 채팅에 수정된 메시지를 자동으로 보냅니다. 도배는 신고와 채팅 제한으로 이어질 수 있으니 적당히 사용하세요.",
     "risk_fact_chatfx_who": "기본적으로 내 명령어만 실행됩니다. 전체 채팅의 상대는 절대 실행할 수 없습니다.",
-    "chat_fx_help_dm": "채팅 애니메이션 – 매치·팀·파티 채팅에 입력하세요: {cmds}"
+    "chat_fx_help_dm": "채팅 애니메이션 – 매치·팀·파티 채팅에 입력하세요: {cmds}",
+    "chatfx_all": "전체",
+    "chatfx_search": "명령어 검색 …",
+    "chatfx_none": "명령어를 찾을 수 없습니다.",
+    "chatfx_keys": "↑ ↓ 탐색 · 스페이스 켜기/끄기",
+    "chatfx_type_in_chat": "채팅에 입력",
+    "chatfx_copy": "복사",
+    "chatfx_copied": "복사됨",
+    "chatfx_cmd_active": "이 명령어 사용",
+    "chatfx_options": "옵션"
   }
 }

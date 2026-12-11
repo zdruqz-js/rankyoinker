@@ -935,7 +935,6 @@
     "chatfx_loops": "Wiederholungen",
     "chatfx_loops_hint": "Wie oft eine Animation läuft (Riot nimmt höchstens 40 Änderungen je Nachricht an).",
     "chatfx_cmds": "Befehle",
-    "chatfx_cmds_hint": "Klicke einen Befehl für die Vorschau, der Schalter blendet ihn aus. Die meisten nehmen einen Text dahinter, z. B. ;crown MVP.",
     "chatfx_credit": "Animationen von dsk.wtf (RankYoinker-Team), erweitert für RankYoinker.",
     "chatfx_status_wait": "Wartet auf den Riot Client …",
     "chatfx_status_norc": "Starte VALORANT – der Riot Client wird automatisch über RankYoinker gestartet.",
@@ -956,6 +955,15 @@
     "chatfx_toast_on_msg": "Tippe ;help im Match-Chat, dann schickt dir der Kontakt „RankYoinker“ alle Befehle.",
     "risk_fact_chatfx": "Schickt automatisch geänderte Nachrichten in den Riot-Chat. Spam kann zu Meldungen und Chat-Sperren führen – nutze es sparsam.",
     "risk_fact_chatfx_who": "Standardmäßig lösen nur deine eigenen Befehle etwas aus. Gegner im All-Chat können nie etwas auslösen.",
-    "chat_fx_help_dm": "Chat-Animationen – tippe im Match-, Team- oder Party-Chat: {cmds}"
+    "chat_fx_help_dm": "Chat-Animationen – tippe im Match-, Team- oder Party-Chat: {cmds}",
+    "chatfx_all": "Alle",
+    "chatfx_search": "Befehl suchen …",
+    "chatfx_none": "Kein Befehl gefunden.",
+    "chatfx_keys": "↑ ↓ blättern · Leertaste an/aus",
+    "chatfx_type_in_chat": "Im Chat tippen",
+    "chatfx_copy": "Kopieren",
+    "chatfx_copied": "Kopiert",
+    "chatfx_cmd_active": "Diesen Befehl nutzen",
+    "chatfx_options": "Optionen"
   }
 }
