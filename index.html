@@ -4715,7 +4715,9 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 
   // Auto-Update bei großem Rückstand (2.7.7-dev1): der Dienst entscheidet (_auto_update_tick), die Seite
   // zeigt nur den Countdown ("Jetzt"), danach einmal "automatisch aktualisiert". Test-Knopf nur in Dev-Builds.
-  (function initAutoUpdate(){
+  // setTimeout statt sofort: ON_PHONE wird weiter unten angelegt - direkter Zugriff warf in 2.7.7-dev1
+  // "Cannot access 'ON_PHONE' before initialization" und hielt das ganze Hauptskript an.
+  setTimeout(function initAutoUpdate(){
     if(ON_PHONE) return;
     const btn = document.getElementById('autoUpdTestBtn');
     let tickTimer = 0, shownDone = '', noticeKey = '';
@@ -4765,7 +4767,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     });
     setTimeout(poll, 4000);
     setInterval(poll, 15000);
-  })();
+  }, 0);
 
   // "Instalock bleibt immer an" (2.7.4, Community-Wunsch): Stand liegt im Dienst (vry_instalock.json),
   // darum auch am Handy schaltbar. Sichtbar erst, wenn der Dienst das Feld kennt.
@@ -13518,7 +13520,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.7.7-dev2";
+const CURRENT_VERSION = "2.7.7-dev3";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
