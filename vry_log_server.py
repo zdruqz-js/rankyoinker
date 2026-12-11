@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.8"
+APP_VERSION = "2.7.9"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -10820,14 +10820,7 @@ def _valorant_score():
 def _league_score():
     if not league_present():
         return 0
-    st = lol_gamestate().get("state")
-    if st in ("READYCHECK", "CHAMPSELECT", "INGAME", "QUEUE"):
-        return 3
-    # 2.7.8: LeagueClientUx.exe laeuft, antwortet aber nicht (startet/beendet sich, haengt) -> zaehlt nicht.
-    # Vorher waehlte AUTO dann League und zeigte "Warte auf League" statt der Ansicht fuer beide Spiele.
-    if st == "OFFLINE" and not _image_running(LOL_GAME_PROC):
-        return 0
-    return 1
+    return 3 if lol_gamestate().get("state") in ("READYCHECK", "CHAMPSELECT", "INGAME", "QUEUE") else 1
 
 
 def detect_active_game():
