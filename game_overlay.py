@@ -58,7 +58,7 @@ TRACK = 1.7        # Zeichenabstand der Mono-Ueberschriften (Website: .18em)
 COL = {
     "bg": "#09090b", "tile": "#18181c", "white": "#ffffff", "black": "#000000",
     "text": "#f5f5f2", "text2": "#bcbcb5", "text3": "#8b8b84",     # heller als die Website - im Spiel lesbarer (2.5.6 noch etwas heller)
-    "accent": "#d8b87c", "accent2": "#f3dfb0", "accent3": "#a9864c", "accent_ink": "#1b1408",
+    "accent": "#ff4655", "accent2": "#ff7884", "accent3": "#c81f33", "accent_ink": "#ffffff",   # Design v2 (2.7.5): Rot statt Gold
     "brand": "#ff4655", "brand_hi": "#ff6b78", "brand_lo": "#d42b3d", "teal": "#0ac8b9",
     "ally": "#5aa9ff", "enemy": "#ff4d5e", "win": "#3ddc84", "loss": "#ff6b7a", "draw": "#9a9a95",
 }

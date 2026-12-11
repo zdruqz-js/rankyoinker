@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.4"
+APP_VERSION = "2.7.5-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -13443,6 +13443,8 @@ def _chat_restore():
     _chat["intro"] = bool(d.get("intro"))
     _chat["used"] = bool(d.get("used"))
     _chat["auto"] = d.get("auto", True) is not False
+    if isinstance(d.get("fx"), dict):
+        _chat["fx"] = d["fx"]
     p = d.get("ports")
     if isinstance(p, list) and len(p) == 2 and all(isinstance(x, int) and 1024 < x < 65536 for x in p):
         _chat["ports"] = (p[0], p[1])
@@ -13456,6 +13458,7 @@ def _chat_save():
         _save_json(CHAT_STATE_FILE, {
             "status": _chat["status"], "chosen": bool(_chat["chosen"]), "used": _chat["used"], "intro": bool(_chat.get("intro")),
             "auto": bool(_chat["auto"]),
+            "fx": _chatfx_cfg(),
             "ports": list(_chat["ports"]) if _chat["ports"] else None,
             "upstream": list(_chat["upstream"]) if _chat["upstream"] else None,
         })
@@ -14221,6 +14224,8 @@ class _PresenceFilter:
         self.queries = set()    # welche Abfragen (iq) diese Verbindung stellt - fragt VALORANT die Freundesliste selbst ab?
         self.replays = 0
         self.commands = []      # Texte, die an den Chat-Freund gingen
+        self.fx = None          # _ChatFx der Verbindung (Chat-Animationen, 2.7.5)
+        self.clean = True       # Ausgabe endet an einer Element-Grenze -> eigene Stanzas duerfen dazwischen
 
     def _bot(self, stanza):
         if stanza.startswith(b"<message"):
@@ -14303,6 +14308,14 @@ class _PresenceFilter:
     def _one(self, stanza, status):
         if CHAT_BOT_ID.encode("ascii") in stanza:
             return self._bot(stanza)
+        if self.fx is not None and stanza.startswith(b"<message") and _chatfx_on():
+            try:
+                rep = self.fx.outgoing(stanza)
+            except Exception as e:
+                report_error("chatfx", e)
+                rep = None
+            if rep is not None:
+                return rep
         if not stanza.startswith(b"<presence"):
             if stanza.startswith(b"<iq"):
                 head = stanza[:_start_tag_end(stanza)]
@@ -14356,7 +14369,12 @@ class _PresenceFilter:
             out.append(self._one(buf[:end], status))
             buf = buf[end:]
         self.buf = buf
-        return b"".join(out)
+        res = b"".join(out)
+        if buf:
+            self.clean = False
+        elif res.strip():
+            self.clean = res.rstrip()[-1:] == b">"
+        return res
 
     def replay(self, status):
         if not self.last:
@@ -14410,6 +14428,8 @@ class _ChatConn:
         self.bot_sends = 0
         self.pushed = False
         self.rpush_seen = 0
+        self.fx = _ChatFx()
+        self.filt.fx = self.fx
 
     def _to_client(self):
         """Eigene Meldungen an den Riot Client - nur zwischen zwei Stanzas."""
@@ -14473,10 +14493,19 @@ class _ChatConn:
                     self.outbox.append(_bot_text("chat_bot_is", status=_chat["status"]))
                 else:
                     self.outbox.append(_bot_text("chat_bot_help"))
+            if self.fx.dms:
+                self.outbox.extend(self.fx.dms)
+                del self.fx.dms[:]
             self._to_client()
+            now = time.time()
+            if self.filt.clean:
+                st = self.fx.tick(now)
+                if st:
+                    _sock_send(b, st)
+            wait = self.fx.due(now)
             ready = [s for s in (a, b) if s.pending()]
             if not ready:
-                ready = select.select([a, b], [], [], 0.5)[0]
+                ready = select.select([a, b], [], [], 0.5 if wait is None else max(0.02, min(0.5, wait)))[0]
             for s in ready:
                 try:
                     data = s.recv(65536)
@@ -14493,6 +14522,10 @@ class _ChatConn:
                     if data:
                         self.down.feed(data)
                         self._watch_down(data)
+                        try:
+                            self.fx.incoming(data, self.own)
+                        except Exception as e:
+                            report_error("chatfx", e)
                         _sock_send(a, data)
 
     def _watch_down(self, data):
@@ -14961,6 +14994,381 @@ def chat_launch(game, restart=False):
     return {"ok": True, "restarted": rc == "foreign"}
 
 
+# ============================ Chat-Animationen (2.7.5-dev1) ============================
+# Pixel-Art-Animationen im VALORANT-Chat (Idee + Grafiken: valorant-chat-bot von dsk.wtf, chat_fx.py).
+# Laeuft ueber den Chat-Proxy des Online-Status: tippt man im Match-/Team-/Party-Chat z. B. ";skull GG",
+# ersetzt der Proxy den Befehl durch das erste Bild (gleiche Nachrichten-id) und schickt danach die
+# weiteren Bilder mit DERSELBEN id - VALORANT ersetzt dann den Inhalt der Nachricht. Text-Befehle
+# (;rank, ;session, ;8ball) gehen als neue Nachricht raus, ;help kommt als DM vom Kontakt "RankYoinker".
+# Standard: nur eigene Befehle; "team" = auch Mitspieler im Team-/Party-Chat (nie Gegner im All-Chat).
+CHATFX_GAP = 0.3            # Mindestabstand zweier Sendungen je Verbindung (Riot verwirft zu schnelle)
+CHATFX_JOB_GAP = 0.8        # Pause zwischen zwei Animationen
+CHATFX_QUEUE = 3            # so viele Befehle duerfen warten ...
+CHATFX_MAX_WAIT = 25.0      # ... hoechstens so lange, sonst verworfen
+CHATFX_COOL_USER = 8.0      # Mitspieler: je Person hoechstens alle 8 s
+CHATFX_COOL_ANY = 2.5       # Mitspieler: insgesamt hoechstens alle 2,5 s
+CHATFX_SPEEDS = ("slow", "normal", "fast")
+CHATFX_WHO = ("self", "team")
+_RE_FX_ATTR = re.compile(rb"\s(id|to|from|type)\s*=\s*(['\"])(.*?)\2", re.S)
+_RE_FX_MUC = re.compile(r"^[^@\s'\"<>&]{1,200}@ares-(?:coregame|pregame|parties)[a-z0-9.\-]{0,120}$", re.I)
+_chatfx_mod = {"mod": None, "err": None}
+_chatfx_stats = {"played": 0, "last": None, "lastAt": 0.0, "muc": 0.0}
+
+
+def _chat_fx_mod():
+    """chat_fx.py neben dem Dienst laden (per Pfad: das eingebettete Python haengt den Skriptordner nicht an sys.path)."""
+    if _chatfx_mod["mod"] is None and _chatfx_mod["err"] is None:
+        try:
+            import importlib.util
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_fx.py")
+            spec = importlib.util.spec_from_file_location("ry_chat_fx", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.PROVIDERS["rank"] = _chatfx_rank_text
+            mod.PROVIDERS["session"] = _chatfx_session_text
+            _chatfx_mod["mod"] = mod
+        except Exception as e:
+            _chatfx_mod["err"] = str(e)[:200]
+            report_error("chatfx", e)
+    return _chatfx_mod["mod"]
+
+
+def _chatfx_cfg():
+    fx = _chat.get("fx")
+    if not isinstance(fx, dict):
+        fx = _chat["fx"] = {}
+    fx.setdefault("on", False)
+    if fx.get("who") not in CHATFX_WHO:
+        fx["who"] = "self"
+    if fx.get("speed") not in CHATFX_SPEEDS:
+        fx["speed"] = "normal"
+    try:
+        fx["loops"] = max(1, min(3, int(fx.get("loops", 2))))
+    except (TypeError, ValueError):
+        fx["loops"] = 2
+    off = fx.get("off")
+    fx["off"] = sorted({str(x)[:20] for x in off if isinstance(x, str)})[:80] if isinstance(off, list) else []
+    return fx
+
+
+def _chatfx_on():
+    fx = _chat.get("fx")
+    return isinstance(fx, dict) and bool(fx.get("on"))
+
+
+_RANK_NAMES_EN = ["Unranked", "Unranked", "Unranked", "Iron 1", "Iron 2", "Iron 3", "Bronze 1", "Bronze 2", "Bronze 3",
+                  "Silver 1", "Silver 2", "Silver 3", "Gold 1", "Gold 2", "Gold 3", "Platinum 1", "Platinum 2",
+                  "Platinum 3", "Diamond 1", "Diamond 2", "Diamond 3", "Ascendant 1", "Ascendant 2", "Ascendant 3",
+                  "Immortal 1", "Immortal 2", "Immortal 3", "Radiant"]
+
+
+def _chatfx_rank_text(_arg):
+    """;rank - eigener Rang aus dem Rang-Speicher (laeuft im eigenen Thread, darf Riot fragen)."""
+    me = _account.get("puuid")
+    if not me:
+        return None
+    r = _mmr_fetch(me) or {}
+    tier, rr, peak = r.get("rank"), r.get("rr"), r.get("peakRank")
+    name = lambda t: _RANK_NAMES_EN[t] if isinstance(t, int) and 0 <= t < len(_RANK_NAMES_EN) else "Unranked"
+    out = "RankYoinker » " + name(tier)
+    if isinstance(tier, int) and tier > 2 and isinstance(rr, int):
+        out += " · %d RR" % rr
+    if isinstance(peak, int) and peak > 2:
+        out += " · Peak " + name(peak) + (" (%s)" % r["peakRankAct"] if r.get("peakRankAct") else "")
+    return out
+
+
+def _chatfx_session_text(_arg):
+    s = session_state()
+    if not s.get("n"):
+        return "RankYoinker » Session: no matches yet"
+    out = "RankYoinker » Session: %dW %dL" % (s.get("w") or 0, s.get("l") or 0)
+    if s.get("d"):
+        out += " %dD" % s["d"]
+    if isinstance(s.get("rr"), int):
+        out += " · %+d RR" % s["rr"]
+    st = s.get("streak")
+    if st:
+        out += " · %d %s streak" % (st["n"], "win" if st["kind"] == "w" else "loss")
+    return out
+
+
+def _fx_attrs(head):
+    return {m.group(1).decode("ascii"): _xml_untext(m.group(3).decode("utf-8", "replace")) for m in _RE_FX_ATTR.finditer(head)}
+
+
+def _fx_room(addr):
+    """Raum-JID ohne Nick, ohne den doppelten Foederations-Anhang (…pvp.net.eu1.pvp.net)."""
+    room = (addr or "").split("/", 1)[0]
+    low = room.lower()
+    if low.count(".pvp.net") > 1:
+        room = room[:low.index(".pvp.net") + len(".pvp.net")]
+    return room if _RE_FX_MUC.match(room) else None
+
+
+def _fx_stanza(muc, mid, text):
+    return ("<message id='%s' to='%s' type='groupchat'><body>%s</body></message>"
+            % (_xml_text(mid), _xml_text(muc), _xml_text(text))).encode("utf-8")
+
+
+class _ChatFx:
+    """Animationen EINER Chat-Verbindung. Wird nur aus dem Thread der Verbindung benutzt
+    (ausser `ready`, das Text-Befehle aus ihrem Hilfsthread fuellen)."""
+
+    def __init__(self):
+        self.jobs = []              # wartende: {"muc","id","steps":[(text,delay)],"at","label"}
+        self.cur = None             # laufende
+        self.next_at = 0.0
+        self.last_send = 0.0
+        self.ready = []             # fertige Text-Antworten aus Hilfsthreads
+        self.dms = []               # Texte fuer eine DM vom Kontakt (;help)
+        self.cool = {}              # Mitspieler -> letzter Befehl
+        self.cool_any = 0.0
+        self.carry = b""            # angefangene eingehende <message> (Mitspieler-Befehle)
+
+    # ---- Befehle erkennen ----
+    def outgoing(self, stanza):
+        """Eigene Nachricht Richtung Server. None = unveraendert weiter, sonst Ersatz (b"" = verschlucken)."""
+        head_end = _start_tag_end(stanza)
+        if head_end is None:
+            return None
+        a = _fx_attrs(stanza[:head_end])
+        if a.get("type") != "groupchat":
+            return None
+        muc = a.get("to") or ""
+        if not _fx_room(muc):
+            return None
+        _chatfx_stats["muc"] = time.time()
+        m = _RE_BODY.search(stanza)
+        if not m:
+            return None
+        body = _xml_untext(m.group(1).decode("utf-8", "replace"))
+        if not body.lstrip().startswith(";"):
+            return None
+        mod = _chat_fx_mod()
+        cfg = _chatfx_cfg()
+        parsed = mod.parse(body, frozenset(cfg["off"])) if mod else None
+        if not parsed:
+            return None
+        name, arg = parsed
+        if name == "help":
+            self.dms.append(_bot_text("chat_fx_help_dm").replace("{cmds}", mod.help_text(frozenset(cfg["off"]))))
+            return b""
+        cmd = mod.BY_NAME.get(name)
+        if cmd is not None and cmd.text is not None:
+            self._text_job(mod, name, arg, muc, cfg)
+            return b""                       # Befehl selbst nicht posten, Antwort kommt als neue Nachricht
+        steps = mod.plan(name, arg, loops=cfg["loops"], speed=cfg["speed"])
+        if not steps:
+            return None
+        if self.cur:                         # neue Animation -> laufende springt ans Ende
+            self.cur["steps"] = self.cur["steps"][-2:] if len(self.cur["steps"]) > 2 else self.cur["steps"]
+        first, delay = steps[0]
+        now = time.time()
+        self.jobs.append({"muc": muc, "id": a.get("id") or ("ry-fx-" + secrets.token_hex(6)), "steps": steps[1:],
+                          "at": now, "label": name, "first_delay": delay, "first_at": now})
+        self.last_send = now
+        _chatfx_played(name)
+        return _RE_BODY.sub(lambda _m: b"<body>" + _xml_text(first).encode("utf-8") + b"</body>", stanza, count=1)
+
+    def _text_job(self, mod, name, arg, muc, cfg):
+        def run():
+            try:
+                steps = mod.plan(name, arg, loops=cfg["loops"], speed=cfg["speed"])
+                if steps:
+                    self.ready.append({"muc": muc, "id": "ry-fx-" + secrets.token_hex(6), "steps": steps,
+                                       "at": time.time(), "label": name, "fresh": True})
+                    _chatfx_played(name)
+            except Exception as e:
+                report_error("chatfx", e)
+        threading.Thread(target=run, daemon=True).start()
+
+    def incoming(self, data, own):
+        """Befehle von Mitspielern (nur Einstellung "team"): Team-/Party-Chat, nie All-Chat, nie Verlauf."""
+        if not _chatfx_on() or _chatfx_cfg()["who"] != "team":
+            self.carry = b""
+            return
+        buf = self.carry + data
+        if b"<message" not in buf:
+            self.carry = b""
+            return
+        pos = 0
+        while True:
+            i = buf.find(b"<message", pos)
+            if i < 0:
+                self.carry = b""
+                return
+            end = _stanza_end(buf[i:], b"message")
+            if end is None:
+                self.carry = buf[i:] if len(buf) - i < 65536 else b""
+                return
+            if end < 0:
+                pos = i + 8
+                continue
+            self._incoming_one(buf[i:i + end], own)
+            pos = i + end
+
+    def _incoming_one(self, st, own):
+        head_end = _start_tag_end(st)
+        if head_end is None or b"<body" not in st or b"urn:xmpp:delay" in st or b"<delay" in st:
+            return
+        a = _fx_attrs(st[:head_end])
+        if a.get("type") != "groupchat" or (a.get("id") or "").startswith("ry-fx-"):
+            return
+        src = a.get("from") or ""
+        room = _fx_room(src)
+        if not room or "/" not in src:
+            return
+        local = room.split("@", 1)[0].lower()
+        if "ares-coregame" in room.lower() and "all" in local:   # Raum-Namen sind sonst Hex (kein "l")
+            return                             # All-Chat: Gegner duerfen nichts ausloesen
+        who = src.split("/", 1)[1].split("@", 1)[0]
+        if not who or (own and own.split(b"@", 1)[0].decode("utf-8", "replace") == who):
+            return                             # eigene Nachricht (Echo) - die lief schon ueber outgoing()
+        m = _RE_BODY.search(st)
+        body = _xml_untext(m.group(1).decode("utf-8", "replace")) if m else ""
+        if not body.lstrip().startswith(";"):
+            return
+        mod = _chat_fx_mod()
+        cfg = _chatfx_cfg()
+        parsed = mod.parse(body, frozenset(cfg["off"])) if mod else None
+        if not parsed or parsed[0] == "help":
+            return
+        now = time.time()
+        if now - self.cool_any < CHATFX_COOL_ANY or now - self.cool.get(who, 0.0) < CHATFX_COOL_USER:
+            return
+        if len(self.jobs) + len(self.ready) >= CHATFX_QUEUE:
+            return
+        self.cool_any = self.cool[who] = now
+        if len(self.cool) > 64:
+            self.cool = {k: v for k, v in self.cool.items() if now - v < 60}
+        name, arg = parsed
+        cmd = mod.BY_NAME.get(name)
+        if cmd is not None and cmd.text is not None:
+            if name in ("rank", "session"):
+                return                         # Rang/Session sind die EIGENEN Daten - nicht fuer andere posten
+            self._text_job(mod, name, arg, room, cfg)
+            return
+        steps = mod.plan(name, arg, loops=cfg["loops"], speed=cfg["speed"])
+        if steps:
+            self.jobs.append({"muc": room, "id": "ry-fx-" + secrets.token_hex(6), "steps": steps, "at": now,
+                              "label": name, "fresh": True})
+            _chatfx_played(name)
+
+    # ---- senden ----
+    def due(self, now):
+        """Sekunden bis zur naechsten faelligen Sendung (None = nichts zu tun)."""
+        if self.ready:
+            self.jobs.extend(self.ready[:])
+            del self.ready[:len(self.ready)]
+        if not (self.cur or self.jobs):
+            return None
+        return max(0.0, max(self.next_at, self.last_send + CHATFX_GAP) - now)
+
+    def tick(self, now):
+        """Naechste Stanza fuer den Server oder None. Nur an einer Stanza-Grenze aufrufen."""
+        if self.due(now) is None or now < max(self.next_at, self.last_send + CHATFX_GAP):
+            return None
+        if self.cur is None:
+            while self.jobs and now - self.jobs[0]["at"] > CHATFX_MAX_WAIT:
+                self.jobs.pop(0)               # zu lange gewartet -> verwerfen statt verspaetet spielen
+            if not self.jobs:
+                return None
+            self.cur = self.jobs.pop(0)
+            if not self.cur.pop("fresh", False):
+                # erstes Bild ging schon als umgeschriebener eigener Befehl raus
+                self.next_at = self.cur.pop("first_at", now) + self.cur.pop("first_delay", 0.5)
+                if not self.cur["steps"]:
+                    self.cur = None
+                    self.next_at = now + CHATFX_JOB_GAP
+                return None
+        job = self.cur
+        text, delay = job["steps"].pop(0)
+        if self.jobs and len(job["steps"]) > 2:
+            job["steps"] = job["steps"][-2:]   # jemand wartet -> ans Ende springen
+        self.last_send = now
+        if job["steps"]:
+            self.next_at = now + delay
+        else:
+            self.cur = None
+            self.next_at = now + CHATFX_JOB_GAP
+        return _fx_stanza(job["muc"], job["id"], text)
+
+
+def _chatfx_played(name):
+    _chatfx_stats["played"] += 1
+    _chatfx_stats["last"] = name
+    _chatfx_stats["lastAt"] = time.time()
+    record_feature("chatfx_play")
+
+
+def chatfx_state():
+    mod = _chat_fx_mod()
+    cfg = _chatfx_cfg()
+    with _chat_lock:
+        conns = len(_chat["conns"])
+    return {
+        "ok": True, "on": bool(cfg["on"]), "who": cfg["who"], "speed": cfg["speed"], "loops": cfg["loops"],
+        "off": list(cfg["off"]), "catalog": mod.catalog() if mod else [], "err": _chatfx_mod["err"],
+        "connected": conns > 0, "rc": _chat_rc_state(), "inMatchChat": time.time() - _chatfx_stats["muc"] < 600,
+        "played": _chatfx_stats["played"], "last": _chatfx_stats["last"], "lastAt": int(_chatfx_stats["lastAt"] * 1000),
+    }
+
+
+def chatfx_set(body):
+    if not isinstance(body, dict):
+        return {"ok": False, "error": "bad-body"}
+    turn_on = False
+    with _chat_lock:
+        cfg = _chatfx_cfg()
+        if "on" in body:
+            turn_on = bool(body["on"]) and not cfg["on"]
+            cfg["on"] = bool(body["on"])
+        if body.get("who") in CHATFX_WHO:
+            cfg["who"] = body["who"]
+        if body.get("speed") in CHATFX_SPEEDS:
+            cfg["speed"] = body["speed"]
+        if "loops" in body:
+            try:
+                cfg["loops"] = max(1, min(3, int(body["loops"])))
+            except (TypeError, ValueError):
+                pass
+        if isinstance(body.get("off"), list):
+            cfg["off"] = body["off"]
+            _chatfx_cfg()
+        if turn_on and not _chat["used"]:
+            _chat["used"] = True               # Proxy + automatisches Umleiten des Riot Clients einschalten
+        _chat_save()
+    if turn_on:
+        _chat_auto["seen"] = None
+        record_feature("chatfx_on")
+
+        def warm():
+            try:
+                _chat_start()
+                _chat_cert_ensure(now_ok=True)
+            except Exception as e:
+                report_error("chatfx", e)
+        threading.Thread(target=warm, daemon=True).start()
+    return chatfx_state()
+
+
+def chatfx_preview(name, arg):
+    mod = _chat_fx_mod()
+    if not mod:
+        return {"ok": False, "error": "no-module"}
+    name = str(name or "").lower()[:20]
+    if name in ("rank", "session"):
+        txt = (_chatfx_rank_text if name == "rank" else _chatfx_session_text)("")
+        return {"ok": True, "kind": "text", "frames": [[txt or "RankYoinker » …"]], "delay": 0}
+    cfg = _chatfx_cfg()
+    pv = mod.preview(name, str(arg or "")[:60], loops=1, speed=cfg["speed"])
+    if not pv:
+        return {"ok": False, "error": "unknown"}
+    pv["ok"] = True
+    return pv
+
+
 # ============================ HTTP ============================
 
 # Antworten werden nur für die eigene Seite freigegeben, nicht mehr für jede
@@ -15232,6 +15640,10 @@ class Handler(BaseHTTPRequestHandler):
             # Diagnose: Form der Presence des lokalen Kontakts "RankYoinker" umstellen (geht nur an den eigenen Client)
             if self._local_only():
                 self._safe(lambda: chat_bot_test(body))
+        elif path == "/api/chatfx":
+            # Schaltet ggf. den Chat-Proxy ein (startet spaeter den Riot Client neu) -> nur am PC selbst
+            if self._local_only():
+                self._safe(lambda: chatfx_set(body))
         elif path == "/api/chat/launch":
             # Beendet ggf. Riot Client und Spiele -> nur am PC selbst
             if self._local_only():
@@ -15609,6 +16021,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(instalock_state())
         elif path == "/api/chat":
             self._safe(chat_state)
+        elif path == "/api/chatfx":
+            self._safe(chatfx_state)
+        elif path == "/api/chatfx/preview":
+            self._safe(lambda: chatfx_preview(q.get("cmd", [""])[0], q.get("arg", [""])[0]))
         elif path == "/api/chat/debug":
             # Diagnose fuer den Online-Status (IDs geschwaerzt). Nur am PC selbst, direkt im Browser aufrufbar.
             if self._local_only():

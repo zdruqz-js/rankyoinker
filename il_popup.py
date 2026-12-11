@@ -34,10 +34,10 @@ BTN_YES = (PAD + BTN_W + BTN_GAP, BTN_Y, BTN_W, BTN_H)
 RADIUS = 8
 
 COL = {
-    "bg": "#121216", "border": "#d8b87c", "eyebrow": "#d8b87c", "title": "#f2f2f4", "body": "#a3a3ad",
-    "tile": "#1e1e25", "box": "#5a5a66", "box_hover": "#8a8a96", "check_bg": "#d8b87c", "check": "#121216",
+    "bg": "#121216", "border": "#ff4655", "eyebrow": "#ff4655", "title": "#f2f2f4", "body": "#a3a3ad",
+    "tile": "#1e1e25", "box": "#5a5a66", "box_hover": "#8a8a96", "check_bg": "#ff4655", "check": "#ffffff",
     "no_bg": "#22222a", "no_bg_hover": "#2c2c36", "no_line": "#34343e", "no_text": "#e6e6ea",
-    "yes_bg": "#d8b87c", "yes_bg_hover": "#e6ca94", "yes_text": "#17140e",
+    "yes_bg": "#ff4655", "yes_bg_hover": "#ff6b78", "yes_text": "#ffffff",
     "close": "#7c7c88", "close_hover": "#d0d0d8", "close_bg_hover": "#22222a",
 }
 
