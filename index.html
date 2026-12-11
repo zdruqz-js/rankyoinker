@@ -3159,8 +3159,8 @@ html:is([lang="ja"], [lang="ko"]) :is(.brand-word > span:first-child, .page-head
 .page-head .eyebrow, .mh-eyebrow .eyebrow{color:var(--accent); letter-spacing:.2em; display:inline-flex; align-items:center; gap:10px;}
 .page-head .eyebrow::before, .mh-eyebrow .eyebrow::before{content:""; width:18px; height:2px; border-radius:2px; background:var(--accent); box-shadow:0 0 10px var(--accent-glow);}
 .sec-title::before{content:""; width:14px; height:2px; border-radius:2px; background:var(--accent); box-shadow:0 0 10px var(--accent-glow); flex-shrink:0;}
-/* Hauptknöpfe: abgeschrägt + Glanz beim Drüberfahren (Website .btn--gold) */
-.pbtn.go, .btn-gold{border-radius:0; clip-path:var(--chamfer); overflow:hidden; color:#fff;
+/* Hauptknöpfe: rot + Glanz beim Drüberfahren (Website .btn--gold); normal abgerundet, nicht abgeschrägt (Nutzerwunsch 2026-12-11) */
+.pbtn.go, .btn-gold{overflow:hidden; color:#fff;
   background:linear-gradient(180deg,#ff5664,#e2283b); box-shadow:none; text-shadow:0 1px 0 rgba(0,0,0,.2);}
 .pbtn.go::before, .btn-gold::before{content:""; position:absolute; inset:0; pointer-events:none;
   background:linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
@@ -13321,7 +13321,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.7.5-dev1";
+const CURRENT_VERSION = "2.7.5-dev2";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
