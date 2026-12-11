@@ -1,4 +1,4 @@
-"""Chat-Animationen fuer VALORANT (RankYoinker 2.7.5-dev1).
+"""Chat-Animationen fuer VALORANT (RankYoinker 2.7.5, Untertitel-Layout 2.7.6).
 
 Pixel-Art, Block-Schrift und Abspiel-Logik stammen aus "valorant-chat-bot" von dsk.wtf
 (github.com/sigil-star/valorant-chat-bot, Teammitglied von RankYoinker - mit Erlaubnis
@@ -134,8 +134,11 @@ Grid = list[str]
 # ── grid helpers ─────────────────────────────────────────────────────────
 
 
+TEXT_ROW = "\x01"      # Zeile, die als normale Chatschrift unter das Bild kommt (siehe captioned)
+
+
 def to_blocks(grid: Grid) -> list[str]:
-    return ["".join(PALETTE.get(c, "░") for c in row) for row in grid]
+    return [row[1:] if row[:1] == TEXT_ROW else "".join(PALETTE.get(c, "░") for c in row) for row in grid]
 
 
 def width(grid: Grid) -> int:
@@ -246,16 +249,59 @@ def with_caption(sprite: Grid, caption: str) -> Grid:
     return stack(sprite, cap) if cap else pad(sprite, top=0)
 
 
+def _trim_rows(frames: list[Grid]) -> list[Grid]:
+    """Leere Hintergrund-Zeilen oben/unten entfernen, die in ALLEN Bildern leer sind."""
+    h = max(len(f) for f in frames)
+    frames = [pad(f, top=0, bottom=h - len(f)) for f in frames]
+    empty = [all(set(f[y]) <= {"."} for f in frames) for y in range(h)]
+    top = next((y for y in range(h) if not empty[y]), 0)
+    bot = next((y for y in range(h - 1, -1, -1) if not empty[y]), h - 1)
+    return [f[top:bot + 1] for f in frames]
+
+
+def _beside(frames: list[Grid], cap: Grid) -> list[Grid] | None:
+    """Untertitel rechts neben die Figur (vertikal mittig), wenn die Breite reicht."""
+    w = max(width(f) for f in frames)
+    if w + 1 + width(cap) > MAX_W:
+        return None
+    h = max(max(len(f) for f in frames), len(cap))
+    if h > MAX_H:
+        return None
+    top = (h - len(cap)) // 2
+    side = pad(cap, top=top, bottom=h - len(cap) - top)
+    out = []
+    for f in frames:
+        ft = (h - len(f)) // 2
+        out.append(hcat(pad(f, w, top=ft, bottom=h - len(f) - ft), side))
+    return out
+
+
+def text_row(text: str) -> str:
+    return TEXT_ROW + " ".join((text or "").split())[:60]
+
+
 def captioned(frames: list[Grid], caption: str) -> list[Grid]:
-    """Put the caption under every frame if it fits in MAX_H rows; otherwise
-    play the animation clean and end on a big caption frame."""
-    cap = caption_grid(caption)
-    if not cap:
+    """Untertitel zu einer Figur. Die Figur bleibt IMMER im Bild (frueher: endete auf einem reinen
+    Textbild -> ;skull GG sah aus, als wuerde der Totenkopf zu \"GG\").
+    Reihenfolge: darunter -> darunter ohne leere Raender -> daneben -> als normale Chatzeile darunter."""
+    text = (caption or "").strip()
+    if not text:
         return frames
-    for gap in (1, 0):
-        if max(len(f) for f in frames) + gap + len(cap) <= MAX_H:
-            return [stack(f, cap, gap=gap) for f in frames]
-    return frames + [pad(fit_text(caption) or cap, top=1, bottom=1)]
+    cap = caption_grid(text)
+    if cap:
+        for fs in (frames, _trim_rows(frames)):
+            for gap in (1, 0):
+                if max(len(f) for f in fs) + gap + len(cap) <= MAX_H:
+                    return [stack(f, cap, gap=gap) for f in fs]
+        line = text_grid(text)
+        for c in ([line] if width(line) else []) + [cap]:
+            side = _beside(frames, c) or _beside(_trim_rows(frames), c)
+            if side:
+                return side
+    fs = frames if max(len(f) for f in frames) < MAX_H else _trim_rows(frames)
+    if max(len(f) for f in fs) >= MAX_H:
+        fs = [f[len(f) - (MAX_H - 1):] if len(f) > MAX_H - 1 else f for f in fs]
+    return [f + [text_row(text)] for f in fs]
 
 
 # ── sprites ──────────────────────────────────────────────────────────────
@@ -604,7 +650,13 @@ def frames_spike(caption: str) -> list[Grid]:
     # RankYoinker: lange Texte passten nicht (bis 143 Bloecke breit) -> wie die anderen Untertitel einpassen
     boom = fit_text(caption, allow_big=False) or caption_grid(caption) or text_grid("BOOM")
     burst = ["+" * width(boom)]
-    frames.append(stack(burst, boom, burst, gap=1))
+    for gap in (1, 0):
+        last = stack(burst, boom, burst, gap=gap)
+        if len(last) <= MAX_H:
+            break
+    else:
+        last = boom
+    frames.append(last)
     return frames
 
 
@@ -704,8 +756,8 @@ def frames_ace(caption: str) -> list[Grid]:
 
 
 def frames_wave(text: str) -> list[Grid]:
-    g = fit_text(text, allow_big=False)
-    if g is None:
+    g = fit_text(text, allow_big=False) or caption_grid(text)
+    if g is None or len(g) + 2 > MAX_H:
         return []
     w, h = width(g), len(g) + 2
     frames = []
@@ -736,12 +788,13 @@ def frames_matrix(caption: str, rng: random.Random | None = None) -> list[Grid]:
         frames.append(["".join(r) for r in canvas])
     cap = caption_grid(caption)
     if cap:
-        frames.append(stack(frames[-1][:2], cap, frames[-1][-2:], gap=0))
+        k = max(0, min(2, (MAX_H - len(cap)) // 2))
+        frames.append(stack(frames[-1][:k], cap, frames[-1][h - k:], gap=0) if k else cap)
     return frames
 
 
 def frames_flip(text: str) -> list[Grid]:
-    g = fit_text(text, allow_big=False) or text_grid("?")
+    g = fit_text(text, allow_big=False) or caption_grid(text) or text_grid("?")
     framed = pad(g, top=1, bottom=1)
     framed = ["." + r + "." for r in framed]
     return [framed, invert(framed), framed, invert(framed)]
@@ -1038,8 +1091,13 @@ def frames_defuse(caption: str) -> list[Grid]:
         body = SPIKE if i % 2 == 0 else [r.replace("+", "=") for r in SPIKE]
         bar = "=" * full + "." * (bar_w - full)
         frames.append(stack(body, [bar], gap=1))
-    word = fit_text(caption or "GG", allow_big=False) or text_grid("GG")
-    frames.append(stack([r.replace("+", ".") for r in SPIKE], word, gap=1))
+    word = fit_text(caption or "GG", allow_big=False)
+    done = [r.replace("+", ".") for r in SPIKE]
+    if word is not None:
+        frames.append(stack(done, word, gap=0))           # 8 + 5 = 13 Zeilen (vorher 14: oberste abgeschnitten)
+    else:                                                  # langer eigener Text: zweizeilig statt still "GG"
+        cap = caption_grid(caption)
+        frames.append(pad(cap, top=1, bottom=1) if cap else stack(done, text_grid("GG"), gap=0))
     return frames
 
 
@@ -1088,7 +1146,7 @@ def frames_op(caption: str) -> list[Grid]:
     """Operator-Zielfernrohr zoomt rein, Treffer-Blitz, dann ONE TAP (oder eigener Text)."""
     seq = [_scope(r) for r in (6.0, 5.2, 4.4, 5.0)]
     hit = invert(seq[-1])
-    word = fit_text(caption or "OP", allow_big=False) or text_grid("OP")
+    word = fit_text(caption or "OP", allow_big=False) or caption_grid(caption) or text_grid("OP")
     return seq + [hit, pad(word, MAX_W, top=1, bottom=1)]
 
 
@@ -1145,6 +1203,13 @@ def pack_block_rows(rows: list[str], width_: int = BUBBLE_WIDTH) -> str:
 def pack_rows(rows: list[str]) -> str:
     if rows and all(set(r) <= _BLOCKS for r in rows):
         return pack_block_rows(rows)
+    if len(rows) > 1 and all(set(r) <= _BLOCKS for r in rows[:-1]):
+        # Bild + Untertitel als Chatschrift: das erste "Wort" der Textzeile beginnt mit Hangul-Fillern
+        # (breiter als der Rest der Zeile nach 26 Bloecken) -> bricht sicher in eine eigene Zeile um, mittig.
+        text = rows[-1].strip().replace(" ", _NBSP)
+        units = sum(_char_units(ch) for ch in text)
+        lead = max(3, int((BUBBLE_WIDTH * 1.05 - units) / 2))
+        return pack_block_rows(rows[:-1]) + " " + _HANGUL_FILLER * lead + text
     return pack_single_bubble(rows)
 
 
@@ -1358,7 +1423,24 @@ def plan(name: str, arg: str, *, loops: int = 2, speed: str = "normal", rng: ran
         frames = c.build("", rng)          # Text passt nicht ins Bild -> ohne Text spielen
     if not frames:
         return None
-    return _multi(_looped([to_blocks(f) for f in frames], loops, c.loop_from), d)
+    return _multi(_looped([to_blocks(f) for f in uniform(frames)], loops, c.loop_from), d)
+
+
+def uniform(frames: list[Grid]) -> list[Grid]:
+    """Alle Bilder auf dieselbe Hoehe/Breite (mittig, Untertitel-Textzeile bleibt unten) und nie ueber MAX_H.
+    Wechselnde Hoehen liessen die Nachricht im Chat (und die Vorschau) springen."""
+    if not frames:
+        return frames
+    split = [(f[:-1], f[-1]) if f and f[-1][:1] == TEXT_ROW else (f, None) for f in frames]
+    split = [(g[len(g) - MAX_H:] if len(g) > MAX_H else g, t) for g, t in split]
+    h = max(len(g) for g, _ in split)
+    w = max((width(g) for g, _ in split if g), default=0)
+    out = []
+    for g, t in split:
+        top = (h - len(g)) // 2
+        rows = pad(g, w, top=top, bottom=h - len(g) - top) if g else ["." * w for _ in range(h)]
+        out.append(rows + ([t] if t else []))
+    return out
 
 
 def _multi(frames_rows: list[list[str]], delay: float):
@@ -1392,4 +1474,4 @@ def preview(name: str, arg: str = "", *, loops: int = 1, speed: str = "normal", 
     if c.line is not None:
         return {"kind": "line", "frames": [[f] for f in _looped(c.line(arg), loops, c.loop_from)], "delay": d}
     frames = (c.build(arg, rng) or (c.build("", rng) if arg else [])) if c.build else []
-    return {"kind": "grid", "frames": [to_blocks(f) for f in _looped(frames, loops, c.loop_from)], "delay": d}
+    return {"kind": "grid", "frames": [to_blocks(f) for f in _looped(uniform(frames), loops, c.loop_from)], "delay": d}
