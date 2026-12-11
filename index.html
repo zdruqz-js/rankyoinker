@@ -11466,6 +11466,12 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     lolBoot(false);
     const state = gs.state || 'OFFLINE';
     lolLastState = state;
+    // AUTO (2.7.8): League ist gar nicht da -> nicht "Warte auf League", sondern die Ansicht fuer beide Spiele
+    if(state === 'OFFLINE' && !gameOverride && activeGame === 'league'){
+      activeGame = null;
+      applyGameView();
+      return;
+    }
     // Erst alles anzeigen, sobald der League-Client wirklich läuft - bis dahin
     // ein eigenes Overlay, genau wie bei Valorant über #statusOverlay.
     document.getElementById('lolStatusOverlay').classList.toggle('open', state === 'OFFLINE');
@@ -13520,7 +13526,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.7.7";
+const CURRENT_VERSION = "2.7.8";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
