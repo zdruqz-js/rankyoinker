@@ -911,6 +911,8 @@
     "style_no_tags": "特に目立つ点なし – 標準的な範囲です。",
     "style_pending": "{map}の試合をさらに読み込み中 …",
     "style_no_map_data": "このマップの試合はまだありません。",
+    "style_geo_loading": "マップデータを読み込み中 …",
+    "style_geo_missing": "マップデータを読み込めませんでした（valorant-api.com に接続できません）– 後でもう一度開いてください。",
     "style_scout_title": "スカウティング · {map}",
     "style_scout_def": "相手が守るとき",
     "style_scout_atk": "相手が攻めるとき",

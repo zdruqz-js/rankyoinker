@@ -911,6 +911,8 @@
     "style_no_tags": "Rien d'inhabituel – joue dans la norme.",
     "style_pending": "Chargement d'autres matchs sur {map} …",
     "style_no_map_data": "Pas encore de matchs sur cette carte.",
+    "style_geo_loading": "Chargement des données de la carte …",
+    "style_geo_missing": "Impossible de charger les données de la carte (valorant-api.com injoignable) – réessaie plus tard.",
     "style_scout_title": "Scouting · {map}",
     "style_scout_def": "Quand ils défendent",
     "style_scout_atk": "Quand ils attaquent",

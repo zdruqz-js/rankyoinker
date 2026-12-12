@@ -912,6 +912,8 @@
     "style_no_tags": "Nic nietypowego – gra w normalnym zakresie.",
     "style_pending": "Wczytuję kolejne mecze na {map} …",
     "style_no_map_data": "Brak meczów na tej mapie.",
+    "style_geo_loading": "Wczytywanie danych mapy …",
+    "style_geo_missing": "Nie udało się wczytać danych mapy (valorant-api.com niedostępne) – otwórz ponownie później.",
     "style_scout_title": "Scouting · {map}",
     "style_scout_def": "Gdy bronią",
     "style_scout_atk": "Gdy atakują",

@@ -2791,6 +2791,7 @@ ul.ry-upd-notes li:nth-child(4){animation-delay:.15s;} ul.ry-upd-notes li:nth-ch
 
 /* Nachgeladene Kennzahlen bzw. Skins nach einer Aktion: kein erneuter Einflug */
 .ms-summary.static .stat-box, .ms-summary.static .season-record-card{animation:none;}
+#modalStyle.static .stat-box{animation:none;}
 #panelSkins.quiet .gun-card, #panelSkins.quiet .preset-chip{animation:none;}
 
 /* ================= Match-Analyse (2.5.0) ================= */
@@ -6323,7 +6324,7 @@ html.perf .ctr-out{animation:none;}
     </div>`;
   }
   // Abschnitt im Spieler-Fenster: Merkmale, Kennzahlen, Pistolrunde und Positionen je Map (Minimap)
-  const modalStyle = {puuid: null, d: null, sel: null, polls: 0, sig: ''};
+  const modalStyle = {puuid: null, d: null, sel: null, polls: 0, sig: '', painted: false};
   function styleStat(value, label, tip){
     return `<div class="stat-box"${tip ? ` data-tip="${esc(tip)}"` : ''}><div class="sv">${value}</div><div class="sl">${esc(label)}</div></div>`;
   }
@@ -6341,6 +6342,9 @@ html.perf .ctr-out{animation:none;}
     const mp = (d.maps && d.maps[sel]) || (d.map && d.map.path === sel ? d.map : null);
     const name = styleMapName(sel);
     if(!mp || !mp.games) return `<div class="crutch-foot">${esc(t('style_no_map_data'))}</div>`;
+    if(mp.geo === false){   // Callouts/Minimap (valorant-api.com) fehlen noch bzw. sind nicht erreichbar
+      return `<div class="crutch-foot">${d.pending ? svgIcon('loader', 12, 'spin') + ' ' : ''}${esc(t(d.pending ? 'style_geo_loading' : 'style_geo_missing'))}</div>`;
+    }
     const pts = (mp.mini && mp.mini.pts) || [];
     const img = mp.mini && mp.mini.img;
     const dots = pts.map(([k, u, v]) => `<i class="pt ${k}" style="left:${u / 10}%;top:${v / 10}%;"></i>`).join('');
@@ -6402,10 +6406,17 @@ html.perf .ctr-out{animation:none;}
     const box = document.getElementById('modalStyle');
     const st = modalStyle;
     if(!box || !modalIs(st.puuid)) return;
+    box.classList.toggle('static', !!st.painted);   // Einblenden nur beim ersten Zeichnen, nicht bei jedem Nachladen
+    if(st.d && st.d.games) st.painted = true;
     box.innerHTML = styleSectionHtml(st.d, st.sel);
+    // Map-Reiter: nur den Kartenteil tauschen - vorher wurde der ganze Abschnitt neu gezeichnet und
+    // Clutches/Fähigkeiten/Runde usw. darüber ploppten bei jedem Klick neu auf (Nutzermeldung 2026-12-12)
     box.querySelectorAll('[data-style-map]').forEach(b => b.addEventListener('click', () => {
       st.sel = b.getAttribute('data-style-map');
-      paintModalStyle();
+      box.querySelectorAll('[data-style-map]').forEach(x => x.classList.toggle('on', x === b));
+      const mb = document.getElementById('styleMapBox');
+      if(mb) mb.innerHTML = st.sel ? styleMapHtml(st.d, st.sel) : '';
+      else paintModalStyle();
     }));
   }
   function loadModalStyle(puuid, poll){
@@ -6413,7 +6424,7 @@ html.perf .ctr-out{animation:none;}
     if(!box) return;
     if(!puuid){ box.innerHTML = ''; return; }
     if(!poll){
-      Object.assign(modalStyle, {puuid, d: null, sel: null, polls: 0, sig: ''});
+      Object.assign(modalStyle, {puuid, d: null, sel: null, polls: 0, sig: '', painted: false});
       box.innerHTML = `<div class="stats-loading">${svgIcon('loader', 15, 'spin')} ${esc(t('loading_dots'))}</div>`;
     }
     const map = styleMap();
@@ -13801,7 +13812,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.8.0-dev4";
+const CURRENT_VERSION = "2.8.0-dev5";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)

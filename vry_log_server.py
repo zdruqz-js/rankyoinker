@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.8.0-dev4"
+APP_VERSION = "2.8.0-dev5"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -4117,6 +4117,10 @@ def _style_prefetch(puuids):
 def style_data(puuids, cur_map=None, full=False):
     """/api/style: Spielstil je Spieler aus dem, was lokal liegt. pending = im Hintergrund kommt noch etwas."""
     cur_map = str(cur_map or "").lower() or None
+    # Callouts/Minimap (valorant-api.com) lud bis 2.8.0-dev4 nur das Spiel-Overlay -> ohne Overlay/Match
+    # zeigte "Positionen pro Map" keine Karte und ueberall "-" (Nutzermeldung 2026-12-12)
+    _vapi_ensure()
+    maps_wait = not _vapi.get("maps") and time.time() - (_vapi.get("fail") or 0) >= 60
     out = {}
     for pu in puuids:
         s = dict(_style_summary(pu, cur_map, full))
@@ -4124,6 +4128,8 @@ def style_data(puuids, cur_map=None, full=False):
             s["pending"] = _style_more_for(pu, cur_map, upgrade=bool(full) or bool(cur_map))
         except Exception:
             s["pending"] = False
+        if maps_wait and (full or cur_map):
+            s["pending"] = True
         out[pu] = s
     return out
 
@@ -14084,8 +14090,10 @@ _RE_ROSTER = re.compile(rb"<query xmlns=(['\"])jabber:iq:riotgames:roster\1>")
 _ROSTER_OPENS = (b"<query xmlns='jabber:iq:riotgames:roster'>", b'<query xmlns="jabber:iq:riotgames:roster">')
 _RE_TAG = re.compile(rb"<(/?)([^\s/>]+)[^>]*?(/?)>")
 _RE_BODY = re.compile(rb"<body(?:\s[^>]*)?>(.*?)</body\s*>", re.S)
+_RE_BOT_ITEM = re.compile(rb"<item\b[^>]*?/>|<item\b[^>]*>.*?</item\s*>", re.S)
 _RE_SEMI_EMOTE = re.compile(r"^;[-'^]?[)(\]\[DPpOo3*/\\|]+$")   # ;) ;-) ;D ;P ;( ;3 ... duerfen raus
 CHAT_SEMI_NOTE_GAP = 20      # Hinweis-DM zur ;-Sperre hoechstens alle 20 s
+CHAT_BOT_NO_ROSTER = 6.0     # keine Roster-Abfrage so lange nach der Anmeldung (Neuverbindung, z. B. nach Update) -> Kontakt trotzdem melden
 _RE_X_VAL = _xml_el_re(b"valorant")
 
 
@@ -14418,21 +14426,30 @@ class _DownTracker:
 
 
 class _RosterInjector:
-    """Schiebt den Chat-Freund einmal pro Verbindung in die Freundesliste (Antwort auf die Roster-Abfrage)."""
+    """Schiebt den Chat-Freund in die Freundesliste (jede Antwort auf eine Roster-Abfrage)."""
 
     def __init__(self):
         self.buf = b""
         self.done = False
+        self.n = 0
 
     def feed(self, data):
-        if self.done:
-            return data
+        # 2.8.0-dev5: in JEDE Roster-Antwort (fragt der Client nach einer neuen Freundschaft die Liste neu ab,
+        # fehlte der Kontakt danach), aber nie in Roster-Pushes vom Server (type='set')
         buf = self.buf + data
         self.buf = b""
-        m = _RE_ROSTER.search(buf)
-        if m:
+        out, pos = [], 0
+        for m in _RE_ROSTER.finditer(buf):
+            iq = buf.rfind(b"<iq", 0, m.start())
+            iq_head = buf[iq:buf.find(b">", iq) + 1] if iq >= 0 else b""
+            if re.search(rb"type\s*=\s*['\"]set['\"]", iq_head):
+                continue
+            out.append(buf[pos:m.end()] + _bot_roster_item())
+            pos = m.end()
             self.done = True
-            return buf[:m.end()] + _bot_roster_item() + buf[m.end():]
+            self.n += 1
+        if out:
+            buf = b"".join(out) + buf[pos:]
         # Angefangenes <query ...> am Ende festhalten, bis der Rest da ist
         i = buf.rfind(b"<", max(0, len(buf) - len(_ROSTER_OPENS[0]) + 1))
         if i >= 0 and any(o.startswith(buf[i:]) for o in _ROSTER_OPENS):
@@ -14461,8 +14478,32 @@ class _PresenceFilter:
         self.fx = None          # _ChatFx der Verbindung (Chat-Animationen, 2.7.5)
         self.tr = None          # _ChatTr der Verbindung (Chat-Uebersetzer, 2.8.0)
         self.notes = []         # Hinweise als DM vom Kontakt (;-Sperre, 2.8.0-dev4)
+        self.raw = []           # fertige Stanzas an den Riot Client (Antworten fuer Abfragen nur zum Kontakt)
         self.semi_at = 0.0
         self.clean = True       # Ausgabe endet an einer Element-Grenze -> eigene Stanzas duerfen dazwischen
+
+    def _bot_mention(self, stanza):
+        """Kontakt-ID im Stanza. Nur was AN den Kontakt geht (to=...), wird abgefangen. Bis 2.8.0-dev4 wurde jedes
+        Stanza verschluckt, in dem die ID irgendwo stand - fragt der Riot Client mehrere Freunde in EINER Abfrage
+        ab (z. B. nach einer neuen Freundschaft), kam die nie beim Server an. Jetzt: Eintraege des Kontakts aus
+        Abfragen streichen, Rest weiterschicken; bleibt nichts uebrig, beantworten wir sie selbst."""
+        bid = CHAT_BOT_ID.encode("ascii")
+        head_end = _start_tag_end(stanza)
+        head = stanza[:head_end] if head_end else stanza[:400]
+        if bid in head:
+            return self._bot(stanza)
+        if not stanza.startswith(b"<iq"):
+            return None                          # erwaehnt den Kontakt nur - unveraendert weiter
+        new = _RE_BOT_ITEM.sub(lambda m: b"" if bid in m.group(0) else m.group(0), stanza)
+        if new == stanza or bid in new:
+            return None
+        _chat_dbg_add("botstrip", self.tag + b"Kontakt aus Abfrage gestrichen: " + _dbg_skeleton(stanza[:800]))
+        if b"<item" in new:
+            return new
+        mid = re.search(rb"\sid\s*=\s*(['\"])([^'\"<>&]{1,120})\1", head)
+        if mid:
+            self.raw.append(b"<iq type='result' id='" + mid.group(2) + b"'/>")
+        return b""
 
     def _bot(self, stanza):
         if stanza.startswith(b"<message"):
@@ -14544,7 +14585,9 @@ class _PresenceFilter:
 
     def _one(self, stanza, status):
         if CHAT_BOT_ID.encode("ascii") in stanza:
-            return self._bot(stanza)
+            rep = self._bot_mention(stanza)
+            if rep is not None:
+                return rep
         if self.tr is not None and stanza.startswith(b"<message") and _chattr_on():
             try:
                 rep = self.tr.outgoing(stanza)
@@ -14709,6 +14752,8 @@ class _ChatConn:
         self.bot_sends = 0
         self.pushed = False
         self.rpush_seen = 0
+        self.bind_at = 0.0          # Anmeldung fertig (bind-Antwort mit eigener JID)
+        self.no_roster = False
         self.fx = _ChatFx()
         self.filt.fx = self.fx
         self.tr = _ChatTr()
@@ -14716,10 +14761,22 @@ class _ChatConn:
 
     def _to_client(self):
         """Eigene Meldungen an den Riot Client - nur zwischen zwei Stanzas."""
-        if not self.roster.done or not self.down.boundary():
+        if not self.down.boundary():
             return
         a = self.cli
         now = time.time()
+        while self.filt.raw:
+            _sock_send(a, self.filt.raw.pop(0))
+        if not self.roster.done:
+            # Neuverbindung (z. B. Dienst nach Update neu gestartet): der Riot Client kennt seine Freundesliste
+            # schon und fragt sie nicht neu ab -> nie eine Roster-Antwort, der Kontakt blieb offline
+            if not (self.bind_at and now - self.bind_at >= CHAT_BOT_NO_ROSTER):
+                return
+            if not self.no_roster:
+                self.no_roster = True
+                _chat_dbg_add("roster", b"c%d keine Roster-Abfrage - Kontakt trotzdem melden" % self.n)
+                if not self.roster_at:
+                    self.roster_at = self.bind_at       # Wartezeit auf die eigene Presence ab der Anmeldung
         if not self.roster_at:
             self.roster_at = now
         own_ready = self.filt.last is not None or now - self.roster_at >= CHAT_BOT_WAIT_OWN
@@ -14833,6 +14890,7 @@ class _ChatConn:
                 if m:
                     self.own = m.group(1)
                     self.own_full = m.group(1) + (m.group(2) or b"")
+                    self.bind_at = time.time()
             if self.roster.done and not self.roster_logged:
                 self.roster_logged = True
                 _chat_dbg_add("roster", b"c%d Kontakt in die Freundesliste eingefuegt" % self.n)

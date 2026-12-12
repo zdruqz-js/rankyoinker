@@ -912,6 +912,8 @@
     "style_no_tags": "눈에 띄는 점 없음 – 평범한 범위입니다.",
     "style_pending": "{map} 경기를 더 불러오는 중 …",
     "style_no_map_data": "이 맵의 경기가 아직 없습니다.",
+    "style_geo_loading": "맵 데이터를 불러오는 중 …",
+    "style_geo_missing": "맵 데이터를 불러오지 못했습니다 (valorant-api.com 연결 불가) – 나중에 다시 열어 보세요.",
     "style_scout_title": "스카우팅 · {map}",
     "style_scout_def": "상대가 수비할 때",
     "style_scout_atk": "상대가 공격할 때",

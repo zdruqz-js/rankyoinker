@@ -912,6 +912,8 @@
     "style_no_tags": "Nichts Auffälliges – spielt im normalen Rahmen.",
     "style_pending": "Lädt weitere Matches auf {map} …",
     "style_no_map_data": "Auf dieser Map noch keine Matches.",
+    "style_geo_loading": "Kartendaten werden geladen …",
+    "style_geo_missing": "Kartendaten konnten nicht geladen werden (valorant-api.com nicht erreichbar) – später erneut öffnen.",
     "style_scout_title": "Scouting · {map}",
     "style_scout_def": "Wenn sie verteidigen",
     "style_scout_atk": "Wenn sie angreifen",

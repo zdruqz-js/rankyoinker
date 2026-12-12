@@ -911,6 +911,8 @@
     "style_no_tags": "Nada llamativo: juega dentro de lo normal.",
     "style_pending": "Cargando más partidas en {map} …",
     "style_no_map_data": "Aún no hay partidas en este mapa.",
+    "style_geo_loading": "Cargando datos del mapa …",
+    "style_geo_missing": "No se pudieron cargar los datos del mapa (valorant-api.com no responde): vuelve a abrirlo más tarde.",
     "style_scout_title": "Scouting · {map}",
     "style_scout_def": "Cuando defienden",
     "style_scout_atk": "Cuando atacan",

@@ -911,6 +911,8 @@
     "style_no_tags": "Dikkat çeken bir şey yok – normal aralıkta oynuyor.",
     "style_pending": "{map} haritasında başka maçlar yükleniyor …",
     "style_no_map_data": "Bu haritada henüz maç yok.",
+    "style_geo_loading": "Harita verileri yükleniyor …",
+    "style_geo_missing": "Harita verileri yüklenemedi (valorant-api.com erişilemiyor) – daha sonra tekrar aç.",
     "style_scout_title": "Scouting · {map}",
     "style_scout_def": "Savunurken",
     "style_scout_atk": "Saldırırken",

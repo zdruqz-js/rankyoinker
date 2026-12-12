@@ -911,6 +911,8 @@
     "style_no_tags": "Ничего необычного – играет в пределах нормы.",
     "style_pending": "Загружаю ещё матчи на {map} …",
     "style_no_map_data": "На этой карте пока нет матчей.",
+    "style_geo_loading": "Загрузка данных карты …",
+    "style_geo_missing": "Не удалось загрузить данные карты (valorant-api.com недоступен) – открой позже ещё раз.",
     "style_scout_title": "Разведка · {map}",
     "style_scout_def": "Когда они защищают",
     "style_scout_atk": "Когда они атакуют",
