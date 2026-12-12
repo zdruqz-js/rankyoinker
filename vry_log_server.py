@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.8.0-dev2"
+APP_VERSION = "2.8.0-dev3"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -7299,6 +7299,10 @@ def _il_popup_open(agent_id, name, ask_at):
                "yes": strings["yes"], "no": strings["no"], "icon": icon, "font": _IL_POPUP_FONTS.get(lang),
                "parentPid": os.getpid(), "timeout": max(30, IL_ASK_MAX - (time.time() - ask_at)) + 30,
                "errFile": IL_POPUP_ERR}
+        try:
+            cfg["accent"] = ovl_settings().get("accent")
+        except Exception:
+            pass
         _save_json(IL_POPUP_CFG, cfg)
         exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
         if not os.path.exists(exe):

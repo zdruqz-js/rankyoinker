@@ -42,6 +42,18 @@ COL = {
 }
 
 
+
+def apply_accent(value):
+    """2.8.0: Akzentfarbe aus den Einstellungen (cfg["accent"], "#rrggbb") statt festem Rot."""
+    v = str(value or "").strip().lower()
+    if len(v) != 7 or v[0] != "#" or any(ch not in "0123456789abcdef" for ch in v[1:]):
+        return
+    rgb = [int(v[i:i + 2], 16) for i in (1, 3, 5)]
+    hi = "#" + "".join("%02x" % round(c + (255 - c) * .2) for c in rgb)
+    lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
+    ink = "#111114" if lum > .62 else "#ffffff"
+    COL.update({"border": v, "eyebrow": v, "check_bg": v, "check": ink, "yes_bg": v, "yes_bg_hover": hi, "yes_text": ink})
+
 def hit_test(x, y, scale):
     """Welcher Bereich liegt unter dem Mauszeiger (physische Pixel)?"""
     lx, ly = x / scale, y / scale
@@ -213,6 +225,7 @@ def _monitor_dpi(hmon):
 
 
 def run(cfg):
+    apply_accent(cfg.get("accent"))
     user32, gdi32, kernel32 = ctypes.windll.user32, ctypes.windll.gdi32, ctypes.windll.kernel32
     gdip = ctypes.windll.gdiplus
     _prototypes(user32, gdi32, kernel32, gdip)

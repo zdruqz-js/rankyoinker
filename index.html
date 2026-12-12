@@ -11,11 +11,11 @@
 <script id="perfBoot">try{if(localStorage.getItem('ry_perf')==='1')document.documentElement.classList.add('perf');}catch(e){}
 /* Akzentfarbe (2.8.0): Standard #ff4655 = Stylesheet, sonst alle --accent*-Werte aus einer Farbe */
 window.RY_ACCENT_DEFAULT='#ff4655';
-window.ryAccent=function(h){var st=document.documentElement.style,K=['--accent','--brand','--accent-rgb','--accent-2','--grad-accent','--accent-ink'];
+window.ryAccent=function(h){var st=document.documentElement.style,K=['--accent','--brand','--accent-rgb','--accent-2','--accent-hi','--accent-btn','--grad-accent','--accent-ink'];
   h=String(h||'').toLowerCase();if(!/^#[0-9a-f]{6}$/.test(h)||h===window.RY_ACCENT_DEFAULT){K.forEach(function(k){st.removeProperty(k);});return window.RY_ACCENT_DEFAULT;}
   var c=[1,3,5].map(function(i){return parseInt(h.substr(i,2),16);}),mx=function(t,a){return '#'+c.map(function(v){var x=Math.round(v+(t-v)*a);return (x<16?'0':'')+x.toString(16);}).join('');};
   var lum=(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])/255;
-  st.setProperty('--accent',h);st.setProperty('--brand',h);st.setProperty('--accent-rgb',c.join(','));st.setProperty('--accent-2',mx(0,.17));
+  st.setProperty('--accent',h);st.setProperty('--brand',h);st.setProperty('--accent-rgb',c.join(','));st.setProperty('--accent-2',mx(0,.17));st.setProperty('--accent-hi',mx(255,.28));st.setProperty('--accent-btn','linear-gradient(180deg,'+mx(255,.07)+','+mx(0,.12)+')');
   st.setProperty('--grad-accent','linear-gradient(135deg,'+mx(255,.28)+' 0%,'+h+' 40%,'+mx(0,.22)+' 100%)');st.setProperty('--accent-ink',lum>.62?'#111114':'#ffffff');return h;};
 try{var a=localStorage.getItem('ry_accent');if(a)window.ryAccent(a);}catch(e){}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -57,6 +57,8 @@ try{var a=localStorage.getItem('ry_accent');if(a)window.ryAccent(a);}catch(e){}<
   --accent:#ff4655;
   --accent-rgb:255,70,85;   /* 2.8.0: Akzentfarbe waehlbar - ryAccent() im perfBoot setzt alle --accent*-Werte */
   --accent-2:#d42b3d;
+  --accent-hi:#ff7884;
+  --accent-btn:linear-gradient(180deg,#ff5664,#e2283b);
   --accent-ink:#ffffff;
   --accent-soft:rgba(var(--accent-rgb),.13);
   --accent-line:rgba(var(--accent-rgb),.38);
@@ -427,7 +429,7 @@ button.set-row:focus-visible, a.set-row:focus-visible{outline:2px solid var(--ac
 .look-prev .lp-card b{display:block; width:46%; height:8px; border-radius:4px;}
 .look-prev .lp-card em{display:block; height:6px; border-radius:3px; width:80%;}
 .look-prev .lp-card em + em{width:58%;}
-.look-prev.full{background:radial-gradient(120% 90% at 20% 0%, rgba(var(--accent-rgb),.28), transparent 55%), radial-gradient(90% 80% at 100% 100%, rgba(255,77,94,.18), transparent 60%), #0d0d10;}
+.look-prev.full{background:radial-gradient(120% 90% at 20% 0%, rgba(var(--accent-rgb),.28), transparent 55%), radial-gradient(90% 80% at 100% 100%, rgba(var(--accent-rgb),.14), transparent 60%), #0d0d10;}
 .look-prev.full .lp-card{background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.14);
   box-shadow:0 14px 30px -10px rgba(0,0,0,.8), 0 0 30px -6px rgba(var(--accent-rgb),.35); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
   animation:lpFloat 4s ease-in-out infinite;}
@@ -439,7 +441,7 @@ button.set-row:focus-visible, a.set-row:focus-visible{outline:2px solid var(--ac
 .look-prev.full .lp-star:nth-child(3){left:72%; top:62%; animation-delay:1.7s;}
 .look-prev.lite{background:#141417;}
 .look-prev.lite .lp-card{background:#1d1d21; border:1px solid rgba(255,255,255,.08);}
-.look-prev.lite .lp-card b{background:#b59a67;}
+.look-prev.lite .lp-card b{background:var(--accent);}
 .look-prev.lite .lp-card em{background:rgba(255,255,255,.14);}
 @keyframes lpFloat{0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);}}
 @keyframes lpTwinkle{0%,100%{opacity:.25; transform:scale(.7);} 50%{opacity:1; transform:scale(1.2);}}
@@ -2567,12 +2569,12 @@ ul.ry-upd-notes li:nth-child(4){animation-delay:.15s;} ul.ry-upd-notes li:nth-ch
 .upd-ring.det .ur-bar{opacity:1; filter:drop-shadow(0 0 5px rgba(var(--accent-rgb),.45));}
 .upd-ring.done .ur-bar, .upd-ring.err .ur-bar{opacity:1; transition:stroke-dashoffset .8s var(--ease), opacity .2s, stroke .35s;}
 .upd-ring .ur-orbit{position:absolute; inset:1px; border-radius:50%; opacity:0; pointer-events:none; will-change:transform; transition:opacity .35s;
-  background:conic-gradient(rgba(var(--accent-rgb),0) 0deg, rgba(var(--accent-rgb),0) 130deg, rgba(var(--accent-rgb),.5) 285deg, #f6e5bd 360deg);
+  background:conic-gradient(rgba(var(--accent-rgb),0) 0deg, rgba(var(--accent-rgb),0) 130deg, rgba(var(--accent-rgb),.5) 285deg, var(--accent-hi) 360deg);
   -webkit-mask:radial-gradient(farthest-side, transparent 90.5%, #000 91.5%); mask:radial-gradient(farthest-side, transparent 90.5%, #000 91.5%);}
-.upd-ring .ur-orbit::after{content:""; position:absolute; top:0; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#fff4d8;}
+.upd-ring .ur-orbit::after{content:""; position:absolute; top:0; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#fff;}
 .upd-ring.busy .ur-orbit{opacity:1; animation:spin 1.1s linear infinite;}
 .upd-ring .ur-core{position:absolute; inset:11px; border-radius:50%; display:grid; place-items:center; color:var(--accent);
-  background:radial-gradient(120% 120% at 30% 18%, #2b261d, #141316 72%); border:1px solid rgba(var(--accent-rgb),.22);
+  background:radial-gradient(120% 120% at 30% 18%, rgba(var(--accent-rgb),.13), rgba(20,19,22,0) 72%), #141316; border:1px solid rgba(var(--accent-rgb),.22);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 14px 32px -14px rgba(0,0,0,.95);
   transition:background .45s, border-color .45s, color .3s, box-shadow .45s, transform .55s var(--spring-soft);}
 .upd-ring .ur-core > *{grid-area:1/1; animation:popIn .4s var(--spring-soft);}
@@ -2900,13 +2902,13 @@ body.lol-mode #reportView, body.lol-mode #reportReopen{display:none !important;}
 .rp-ls-dot:hover{transform:scale(1.18); z-index:3;}
 .rp-ls-dot img{display:block; width:100%; height:100%; object-fit:cover; border-radius:50%;}
 .rp-ls-dot.ally{--rc:var(--ally);} .rp-ls-dot.enemy{--rc:var(--enemy);}
-.rp-ls-dot.me{--s:52px; background:var(--grad-accent); border:3px solid #f3d79c; box-shadow:0 0 0 3px var(--accent-soft), 0 0 22px rgba(var(--accent-rgb),.7); z-index:2;}
+.rp-ls-dot.me{--s:52px; background:var(--grad-accent); border:3px solid var(--accent-hi); box-shadow:0 0 0 3px var(--accent-soft), 0 0 22px rgba(var(--accent-rgb),.7); z-index:2;}
 .rp-ls-dot.me:hover{transform:scale(1.08);}
 @media (max-width:560px){ .rp-ls-dot{--s:30px;} .rp-ls-dot.me{--s:40px;} }
 .rp-ls-legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-3);}
 .rp-ls-legend span{display:inline-flex; align-items:center; gap:6px;}
 .rp-ls-legend i{width:10px; height:10px; border-radius:50%; border:2px solid var(--rc); box-sizing:border-box;}
-.rp-ls-legend .ally i{--rc:var(--ally);} .rp-ls-legend .enemy i{--rc:var(--enemy);} .rp-ls-legend .me i{--rc:#f3d79c; background:var(--grad-accent);}
+.rp-ls-legend .ally i{--rc:var(--ally);} .rp-ls-legend .enemy i{--rc:var(--enemy);} .rp-ls-legend .me i{--rc:var(--accent-hi); background:var(--grad-accent);}
 .rp-stats{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-top:18px;}
 .rp-stat{padding:12px 14px; border-radius:14px; background:var(--surface-2); border:1px solid var(--line); min-width:0;}
 .rp-stat .lbl{font:500 10px var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
@@ -3170,8 +3172,8 @@ html:is([lang="ja"], [lang="ko"]) :is(.brand-word > span:first-child, .page-head
 .page-head .eyebrow::before, .mh-eyebrow .eyebrow::before{content:""; width:18px; height:2px; border-radius:2px; background:var(--accent); box-shadow:0 0 10px var(--accent-glow);}
 .sec-title::before{content:""; width:14px; height:2px; border-radius:2px; background:var(--accent); box-shadow:0 0 10px var(--accent-glow); flex-shrink:0;}
 /* Hauptknöpfe: rot + Glanz beim Drüberfahren (Website .btn--gold); normal abgerundet, nicht abgeschrägt (Nutzerwunsch 2026-12-11) */
-.pbtn.go, .btn-gold{overflow:hidden; color:#fff;
-  background:linear-gradient(180deg,#ff5664,#e2283b); box-shadow:none; text-shadow:0 1px 0 rgba(0,0,0,.2);}
+.pbtn.go, .btn-gold{overflow:hidden; color:var(--accent-ink);
+  background:var(--accent-btn); box-shadow:none; text-shadow:0 1px 0 rgba(0,0,0,.2);}
 .pbtn.go::before, .btn-gold::before{content:""; position:absolute; inset:0; pointer-events:none;
   background:linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
   transform:translateX(-120%); transition:transform .7s var(--ease);}
@@ -8400,7 +8402,7 @@ html.perf .ctr-out{animation:none;}
       const bw = x.measureText(lab).width + 34, bx = X0 + nw + 22, by = 506 - nsz * .72;
       rpRoundRect(x, bx, by, bw, 38, 19);
       if(m.mvp === 'team'){ x.fillStyle = 'rgba(255,255,255,.14)'; x.fill(); x.fillStyle = '#f5f5f2'; }
-      else { g = x.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#f3d79c'); g.addColorStop(1, ACC); x.fillStyle = g; x.fill(); x.fillStyle = '#ffffff'; }
+      else { g = x.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, col('--accent-hi', '#ff7884')); g.addColorStop(1, ACC); x.fillStyle = g; x.fill(); x.fillStyle = '#ffffff'; }
       x.fillText(lab, bx + 17, by + 26);
       spacing('0px');
     }
@@ -13802,7 +13804,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.8.0-dev2";
+const CURRENT_VERSION = "2.8.0-dev3";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -14013,7 +14015,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   function updRingHtml(cls){
     return '<div class="upd-ring ' + cls + '" id="updRing"><div class="ur-glow"></div>' +
       '<svg class="ur" viewBox="0 0 92 92" aria-hidden="true"><defs><linearGradient id="updGrad" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="#ff7884"/><stop offset=".5" stop-color="#ff4655"/><stop offset="1" stop-color="#c81f33"/></linearGradient></defs>' +
+      '<stop offset="0" style="stop-color:var(--accent-hi)"/><stop offset=".5" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent-2)"/></linearGradient></defs>' +
       '<circle class="ur-track" cx="46" cy="46" r="43"/><circle class="ur-bar" id="updBar" cx="46" cy="46" r="43"/></svg>' +
       '<div class="ur-orbit"></div>' +
       '<div class="ur-core" id="updCore">' + updIconSvg('download', 'still') + '</div>' +
