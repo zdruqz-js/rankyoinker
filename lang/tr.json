@@ -1006,6 +1006,7 @@
     "risk_fact_chatfx": "Riot sohbetine otomatik olarak düzenlenmiş mesajlar gönderir. Spam şikâyetlere ve sohbet yasaklarına yol açabilir – ölçülü kullan.",
     "risk_fact_chatfx_who": "Varsayılan olarak yalnızca kendi komutların bir şey tetikler. Genel sohbetteki rakipler asla bir şey tetikleyemez.",
     "chat_fx_help_dm": "Sohbet animasyonları – maç, takım veya parti sohbetine yaz: {cmds}",
+    "chat_semi_blocked": "Gönderilmedi: “{msg}” – ; ile başlayan mesajlar asla sohbete gitmez. Animasyonları ve ;tr'yi RankYoinker Ayarlar'dan aç.",
     "chatfx_all": "Tümü",
     "chatfx_search": "Komut ara …",
     "chatfx_none": "Komut bulunamadı.",

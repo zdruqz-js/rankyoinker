@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.8.0-dev3"
+APP_VERSION = "2.8.0-dev4"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -14084,6 +14084,8 @@ _RE_ROSTER = re.compile(rb"<query xmlns=(['\"])jabber:iq:riotgames:roster\1>")
 _ROSTER_OPENS = (b"<query xmlns='jabber:iq:riotgames:roster'>", b'<query xmlns="jabber:iq:riotgames:roster">')
 _RE_TAG = re.compile(rb"<(/?)([^\s/>]+)[^>]*?(/?)>")
 _RE_BODY = re.compile(rb"<body(?:\s[^>]*)?>(.*?)</body\s*>", re.S)
+_RE_SEMI_EMOTE = re.compile(r"^;[-'^]?[)(\]\[DPpOo3*/\\|]+$")   # ;) ;-) ;D ;P ;( ;3 ... duerfen raus
+CHAT_SEMI_NOTE_GAP = 20      # Hinweis-DM zur ;-Sperre hoechstens alle 20 s
 _RE_X_VAL = _xml_el_re(b"valorant")
 
 
@@ -14458,6 +14460,8 @@ class _PresenceFilter:
         self.commands = []      # Texte, die an den Chat-Freund gingen
         self.fx = None          # _ChatFx der Verbindung (Chat-Animationen, 2.7.5)
         self.tr = None          # _ChatTr der Verbindung (Chat-Uebersetzer, 2.8.0)
+        self.notes = []         # Hinweise als DM vom Kontakt (;-Sperre, 2.8.0-dev4)
+        self.semi_at = 0.0
         self.clean = True       # Ausgabe endet an einer Element-Grenze -> eigene Stanzas duerfen dazwischen
 
     def _bot(self, stanza):
@@ -14557,6 +14561,14 @@ class _PresenceFilter:
                 rep = None
             if rep is not None:
                 return rep
+        if stanza.startswith(b"<message"):
+            try:
+                rep = self._semi_guard(stanza)
+            except Exception as e:
+                report_error("chat-semi", e)
+                rep = None
+            if rep is not None:
+                return rep
         if not stanza.startswith(b"<presence"):
             if stanza.startswith(b"<iq"):
                 head = stanza[:_start_tag_end(stanza)]
@@ -14576,6 +14588,34 @@ class _PresenceFilter:
         out = self._out(stanza, status)
         _chat_dbg_add("up", self.tag + _dbg_raw_games(stanza) + out)
         return out
+
+    def _semi_guard(self, stanza):
+        """2.8.0-dev4: eigene Nachrichten, die mit ";" beginnen, gehen NIE an Riot (Team/Party/All/Fluestern) -
+        auch wenn Animationen/Uebersetzer aus sind oder der Befehl vertippt ist. Was die Funktionen kennen, haben
+        _ChatTr/_ChatFx vorher schon ersetzt. Ausnahme: reine Smileys wie ;) ;D ;P."""
+        head_end = _start_tag_end(stanza)
+        if head_end is None:
+            return None
+        head = stanza[:head_end]
+        if head.endswith(b"/>"):
+            return None
+        typ = _fx_attrs(head).get("type") or "normal"
+        if typ not in ("groupchat", "chat", "normal"):
+            return None
+        m = _RE_BODY.search(stanza)
+        if not m:
+            return None
+        body = _xml_untext(m.group(1).decode("utf-8", "replace")).strip()
+        if not body.startswith(";") or _RE_SEMI_EMOTE.match(body):
+            return None
+        now = time.time()
+        if now - self.semi_at >= CHAT_SEMI_NOTE_GAP:
+            self.semi_at = now
+            short = body if len(body) <= 40 else body[:39] + "…"
+            self.notes.append(_bot_text("chat_semi_blocked", msg=short))
+        record_feature("chat_semi_blocked")
+        _chat_dbg_add("semi", self.tag + b"eigene ;-Nachricht zurueckgehalten (" + typ.encode("ascii", "replace") + b")")
+        return b""
 
     def feed(self, data, status):
         buf = self.buf + data
@@ -14741,6 +14781,9 @@ class _ChatConn:
             if self.fx.dms:
                 self.outbox.extend(self.fx.dms)
                 del self.fx.dms[:]
+            if self.filt.notes:
+                self.outbox.extend(self.filt.notes)
+                del self.filt.notes[:]
             self._to_client()
             now = time.time()
             if self.filt.clean:

@@ -1007,6 +1007,7 @@
     "risk_fact_chatfx": "Schickt automatisch geänderte Nachrichten in den Riot-Chat. Spam kann zu Meldungen und Chat-Sperren führen – nutze es sparsam.",
     "risk_fact_chatfx_who": "Standardmäßig lösen nur deine eigenen Befehle etwas aus. Gegner im All-Chat können nie etwas auslösen.",
     "chat_fx_help_dm": "Chat-Animationen – tippe im Match-, Team- oder Party-Chat: {cmds}",
+    "chat_semi_blocked": "Nicht gesendet: „{msg}“ – Nachrichten, die mit ; beginnen, gehen nie in den Chat. Animationen und ;tr schaltest du in RankYoinker unter Einstellungen ein.",
     "chatfx_all": "Alle",
     "chatfx_search": "Befehl suchen …",
     "chatfx_none": "Kein Befehl gefunden.",

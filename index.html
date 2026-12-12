@@ -3147,7 +3147,7 @@ body.lol-mode #reportView, body.lol-mode #reportReopen{display:none !important;}
    Rot wie das Logo statt Gold (die Farbwerte oben sind umgestellt), große Überschriften in
    Inter Display Black Italic (Inter von Google Fonts mit opsz/ital – ab 32 px wählt der Browser
    selbst den Display-Schnitt), Hauptknöpfe mit abgeschrägten Ecken wie auf der Website,
-   ruhiger roter Schimmer statt Sterne. Der eigene Spieler bleibt hell (nicht rot = Gegner). */
+   (Sterne seit 2.8.0-dev4 wieder an, ohne Schimmer). Der eigene Spieler bleibt hell (nicht rot = Gegner). */
 :root{
   --bg:#060608; --bg-1:#0b0b0e; --bg-2:#111115; --bg-3:#17171c;
   --text:#f4f4f6; --text-2:#a4a4ad; --text-3:#686871; --text-4:#44444b;
@@ -3157,10 +3157,7 @@ body.lol-mode #reportView, body.lol-mode #reportReopen{display:none !important;}
   --me:#f4f4f6; --me-grad:linear-gradient(135deg,#ffffff 0%,#d9dbe2 55%,#9fa3ae 100%);
 }
 html{scrollbar-color:rgba(var(--accent-rgb),.32) transparent;}
-.stars{display:none !important;}
-body::before{content:""; position:fixed; left:0; right:0; top:0; height:1100px; z-index:-2; pointer-events:none;
-  background:radial-gradient(42% 36% at 80% 12%, rgba(var(--accent-rgb),.13), transparent 70%),
-             radial-gradient(30% 26% at 4% 0%, rgba(var(--accent-rgb),.06), transparent 70%);}
+/* 2.8.0-dev4 (Nutzerwunsch): Sterne wieder an, Lichtfleck oben rechts weg */
 /* Überschriften wie die Website */
 .brand-word > span:first-child{font-family:var(--font-hero); font-style:italic; font-weight:900; letter-spacing:-.035em; padding-right:.08em;}
 .page-head h1, .mh-title, .status-card h2, .set-head h4, .ask-title, .team-banner h2, .risk-head h3, .rank-hero h2{
@@ -13804,7 +13801,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.8.0-dev3";
+const CURRENT_VERSION = "2.8.0-dev4";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)

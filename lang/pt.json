@@ -1006,6 +1006,7 @@
     "risk_fact_chatfx": "Envia automaticamente mensagens editadas para o chat da Riot. Spam pode levar a denúncias e bloqueios de chat – use com moderação.",
     "risk_fact_chatfx_who": "Por padrão, só os seus próprios comandos ativam algo. Inimigos no chat geral nunca podem ativar nada.",
     "chat_fx_help_dm": "Animações do chat – digite no chat da partida, do time ou do grupo: {cmds}",
+    "chat_semi_blocked": "Não enviado: “{msg}” – mensagens que começam com ; nunca vão para o chat. Ative as animações e o ;tr nas Configurações do RankYoinker.",
     "chatfx_all": "Todos",
     "chatfx_search": "Buscar comando …",
     "chatfx_none": "Nenhum comando encontrado.",

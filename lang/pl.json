@@ -1007,6 +1007,7 @@
     "risk_fact_chatfx": "Automatycznie wysyła edytowane wiadomości na czat Riot. Spam może prowadzić do zgłoszeń i blokad czatu – używaj z umiarem.",
     "risk_fact_chatfx_who": "Domyślnie uruchamiają tylko Twoje własne komendy. Przeciwnicy na czacie ogólnym nigdy niczego nie uruchomią.",
     "chat_fx_help_dm": "Animacje czatu – wpisz na czacie meczu, drużyny lub party: {cmds}",
+    "chat_semi_blocked": "Nie wysłano: „{msg}” – wiadomości zaczynające się od ; nigdy nie trafiają na czat. Animacje i ;tr włączysz w RankYoinker w Ustawieniach.",
     "chatfx_all": "Wszystkie",
     "chatfx_search": "Szukaj komendy …",
     "chatfx_none": "Nie znaleziono komendy.",

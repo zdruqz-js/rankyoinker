@@ -1007,6 +1007,7 @@
     "risk_fact_chatfx": "Automatically sends edited messages to Riot chat. Spam can lead to reports and chat bans – use it sparingly.",
     "risk_fact_chatfx_who": "By default only your own commands trigger anything. Enemies in all chat can never trigger anything.",
     "chat_fx_help_dm": "Chat animations – type in match, team or party chat: {cmds}",
+    "chat_semi_blocked": "Not sent: “{msg}” – messages starting with ; never go to the chat. Turn on animations and ;tr in RankYoinker under Settings.",
     "chatfx_all": "All",
     "chatfx_search": "Search commands …",
     "chatfx_none": "No command found.",
