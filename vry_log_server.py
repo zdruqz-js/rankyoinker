@@ -696,7 +696,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.7.9"
+APP_VERSION = "2.8.0-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -5119,6 +5119,39 @@ def set_perf_mode(on, local=True):
     return {"ok": True}
 
 
+ACCENT_DEFAULT = "#ff4655"
+_ACCENT_RE = re.compile(r"^#[0-9a-f]{6}$")
+
+
+def _accent_norm(v):
+    v = str(v or "").strip().lower()
+    return v if _ACCENT_RE.match(v) else None
+
+
+def set_accent(value, local=True):
+    """Akzentfarbe (2.8.0) in config.json - die Seite merkt sie sich im localStorage, das Spiel-Overlay
+    bekommt sie ueber ovl_settings(). Nur vom PC selbst (ein Handy hat seine eigene Farbe)."""
+    if not local:
+        return {"ok": True, "ignored": True}
+    hex_ = _accent_norm(value)
+    if not hex_:
+        return {"ok": False, "error": "bad"}
+    with _config_lock:
+        try:
+            data = _load_json(CONFIG_JSON_FILE, for_update=True)
+        except _FileBusy:
+            return _config_busy()
+        if data.get("accent") == hex_:
+            return {"ok": True}
+        data["accent"] = hex_
+        _save_json(CONFIG_JSON_FILE, data)
+    _ovl_cfg_cache["mtime"] = None
+    _ovl_wake.set()
+    if hex_ != ACCENT_DEFAULT:
+        record_feature("accent_custom")
+    return {"ok": True, "accent": hex_}
+
+
 class _FileBusy(Exception):
     """Datei gerade gesperrt (Virenscanner, vry.exe liest sie) - NICHT kaputt."""
 
@@ -7688,6 +7721,8 @@ def _ovl_settings_from(data):
     x, y = _ovl_frac(raw.get("lolX")), _ovl_frac(raw.get("lolY"))
     if x is not None and y is not None:
         out["lolX"], out["lolY"] = x, y
+    # Akzentfarbe (2.8.0) steht oben in config.json, das Spiel-Overlay bekommt sie hier mit
+    out["accent"] = _accent_norm(data.get("accent") if isinstance(data, dict) else None) or ACCENT_DEFAULT
     return out
 
 
@@ -7709,6 +7744,7 @@ def ovl_lol_pos_save(body):
             return _config_busy()
         cur = _ovl_settings_from(data)
         cur["lolX"], cur["lolY"] = x, y
+        cur.pop("accent", None)
         data["gameOverlay"] = cur
         _save_json(CONFIG_JSON_FILE, data)
     _ovl_cfg_cache["mtime"] = None
@@ -7724,7 +7760,9 @@ def ovl_settings():
         mtime = None
     if mtime != _ovl_cfg_cache["mtime"]:
         _ovl_cfg_cache.update(mtime=mtime, data=_ovl_settings_from(_load_json(CONFIG_JSON_FILE)))
-    return dict(_ovl_cfg_cache["data"])
+    out = dict(_ovl_cfg_cache["data"])
+    out.setdefault("accent", ACCENT_DEFAULT)      # noch keine config.json -> Cache haelt nur OVL_DEFAULTS
+    return out
 
 
 def set_ovl_settings(body, local=True):
@@ -7746,6 +7784,7 @@ def set_ovl_settings(body, local=True):
                 cur[k] = body[k]
         if body.get("lolPosReset") is True:
             cur["lolX"] = cur["lolY"] = None
+        cur.pop("accent", None)
         data["gameOverlay"] = cur
         _save_json(CONFIG_JSON_FILE, data)
     _ovl_cfg_cache["mtime"] = None
@@ -15799,6 +15838,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/set-perf":
             local = _is_local(self._client_ip())
             self._safe(lambda: set_perf_mode(body.get("on"), local=local))
+        elif path == "/api/set-accent":
+            local = _is_local(self._client_ip())
+            self._safe(lambda: set_accent(body.get("accent"), local=local))
         elif path == "/api/set-update-channel":
             local = _is_local(self._client_ip())
             self._safe(lambda: set_update_channel(body.get("channel"), local=local))
@@ -16109,10 +16151,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = _load_json(CONFIG_JSON_FILE)
                 channel = str((data or {}).get("updateChannel", "stable")).lower()
                 perf = data.get("perfMode")
+                accent = _accent_norm(data.get("accent"))
             except Exception:
-                channel, perf = "stable", None
+                channel, perf, accent = "stable", None, None
             self._json({"ok": True, "updateChannel": channel if channel == "dev" else "stable",
                         "perfMode": perf if isinstance(perf, bool) else None,
+                        "accent": accent,
                         "usageStats": usage_stats_enabled(),
                         # Spiel-Overlay (2.5.5-dev2): Fenster ueber VALORANT, nur unter Windows
                         "gameOverlay": ovl_settings(), "gameOverlayAvailable": ovl_available()})

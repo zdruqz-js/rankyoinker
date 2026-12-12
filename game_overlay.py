@@ -63,6 +63,31 @@ COL = {
     "ally": "#5aa9ff", "enemy": "#ff4d5e", "win": "#3ddc84", "loss": "#ff6b7a", "draw": "#9a9a95",
 }
 BG_ALPHA = 248
+ACCENT_DEFAULT = COL["accent"]
+
+
+def _mix(hex_, t, a):
+    c = [int(hex_[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join("%02x" % int(round(v + (t - v) * a)) for v in c)
+
+
+def apply_accent(hex_):
+    """Akzentfarbe (2.8.0) aus den Einstellungen - gleiche Ableitung wie ryAccent() in index.html.
+    Gibt True zurueck, wenn sich etwas geaendert hat (dann alle Fenster neu zeichnen)."""
+    hex_ = str(hex_ or "").lower()
+    if len(hex_) != 7 or hex_[0] != "#" or any(ch not in "0123456789abcdef" for ch in hex_[1:]):
+        hex_ = ACCENT_DEFAULT
+    if COL["accent"] == hex_:
+        return False
+    if hex_ == ACCENT_DEFAULT:
+        hi, lo, lo2 = "#ff7884", "#c81f33", "#d42b3d"
+    else:
+        hi, lo, lo2 = _mix(hex_, 255, 0.28), _mix(hex_, 0, 0.22), _mix(hex_, 0, 0.17)
+    c = [int(hex_[i:i + 2], 16) for i in (1, 3, 5)]
+    lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255.0
+    COL.update(accent=hex_, accent2=hi, accent3=lo, accent_ink="#111114" if lum > 0.62 else "#ffffff",
+               brand=hex_, brand_hi=_mix(hex_, 255, 0.2) if hex_ != ACCENT_DEFAULT else "#ff6b78", brand_lo=lo2)
+    return True
 TIER_COLORS = ((2, "#7a8590"), (5, "#9aa3ad"), (8, "#c99060"), (11, "#d3dbe3"), (14, "#f0cb52"),
                (17, "#46d0bd"), (20, "#c895f5"), (23, "#43e08c"), (26, "#ff5d7a"), (99, "#ffe58a"))
 PARTY_COLORS = ("#2dd4bf", "#c084fc", "#f4b850", "#f472b6", "#a3e635", "#fb923c", "#38bdf8")
@@ -882,7 +907,7 @@ def _close_btn(ops, x, y, hover):
 def _button(ops, name, x, y, w, h, text, primary, hover):
     if primary:
         ops.add("glow", x + w * 0.1, y + h * 0.3, w * 0.8, h * 1.1, COL["accent"], 70 if hover else 45)
-        ops.add("dgrad", x, y, w, h, 11, COL["accent2"] if hover else "#ecd5a2", 255, COL["accent3"], 255)
+        ops.add("dgrad", x, y, w, h, 11, COL["accent2"] if hover else COL["accent"], 255, COL["accent3"], 255)
         ops.add("line", x + 10, y + 0.8, x + w - 10, y + 0.8, COL["white"], 110, 1.0)
         ops.add("text", x, y, w, h, text, "btn", COL["accent_ink"], 255, "c", False)
     else:
@@ -2121,7 +2146,9 @@ class App:
             time.sleep(0.4 if busy else 1.2)
 
     def set_state(self, data, raw=None):
-        sigs = {k: json.dumps([data.get(k), data.get("lang"), data.get("preview")], sort_keys=True, default=str)
+        apply_accent((data.get("settings") or {}).get("accent"))
+        sigs = {k: json.dumps([data.get(k), data.get("lang"), data.get("preview"), COL["accent"]], sort_keys=True,
+                              default=str)
                 for k in ("pregame", "board")}
         with self._lock:
             self._raw, self.state, self.sigs = raw, data, sigs
@@ -2253,7 +2280,7 @@ class App:
 
     def paint(self, name, ops_fn, sig, mon):
         win = self.wins[name]
-        full = (sig, mon["scale"], mon["work"])
+        full = (sig, mon["scale"], mon["work"], COL["accent"])
         if win.sig != full:
             ops = ops_fn()
             sc = mon["scale"]
