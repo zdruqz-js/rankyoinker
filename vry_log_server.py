@@ -43,6 +43,7 @@ import itertools
 import json
 import math
 import os
+import queue
 import random
 import re
 import secrets
@@ -696,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.8.0-dev1"
+APP_VERSION = "2.8.0-dev2"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -13669,6 +13670,8 @@ def _chat_restore():
     _chat["auto"] = d.get("auto", True) is not False
     if isinstance(d.get("fx"), dict):
         _chat["fx"] = d["fx"]
+    if isinstance(d.get("tr"), dict):
+        _chat["tr"] = d["tr"]
     p = d.get("ports")
     if isinstance(p, list) and len(p) == 2 and all(isinstance(x, int) and 1024 < x < 65536 for x in p):
         _chat["ports"] = (p[0], p[1])
@@ -13683,6 +13686,7 @@ def _chat_save():
             "status": _chat["status"], "chosen": bool(_chat["chosen"]), "used": _chat["used"], "intro": bool(_chat.get("intro")),
             "auto": bool(_chat["auto"]),
             "fx": _chatfx_cfg(),
+            "tr": _chattr_cfg(),
             "ports": list(_chat["ports"]) if _chat["ports"] else None,
             "upstream": list(_chat["upstream"]) if _chat["upstream"] else None,
         })
@@ -14449,6 +14453,7 @@ class _PresenceFilter:
         self.replays = 0
         self.commands = []      # Texte, die an den Chat-Freund gingen
         self.fx = None          # _ChatFx der Verbindung (Chat-Animationen, 2.7.5)
+        self.tr = None          # _ChatTr der Verbindung (Chat-Uebersetzer, 2.8.0)
         self.clean = True       # Ausgabe endet an einer Element-Grenze -> eigene Stanzas duerfen dazwischen
 
     def _bot(self, stanza):
@@ -14532,6 +14537,14 @@ class _PresenceFilter:
     def _one(self, stanza, status):
         if CHAT_BOT_ID.encode("ascii") in stanza:
             return self._bot(stanza)
+        if self.tr is not None and stanza.startswith(b"<message") and _chattr_on():
+            try:
+                rep = self.tr.outgoing(stanza)
+            except Exception as e:
+                report_error("chattr", e)
+                rep = None
+            if rep is not None:
+                return rep
         if self.fx is not None and stanza.startswith(b"<message") and _chatfx_on():
             try:
                 rep = self.fx.outgoing(stanza)
@@ -14654,6 +14667,8 @@ class _ChatConn:
         self.rpush_seen = 0
         self.fx = _ChatFx()
         self.filt.fx = self.fx
+        self.tr = _ChatTr()
+        self.filt.tr = self.tr
 
     def _to_client(self):
         """Eigene Meldungen an den Riot Client - nur zwischen zwei Stanzas."""
@@ -14698,6 +14713,8 @@ class _ChatConn:
                 self.outbox.insert(0, _bot_text("chat_bot_intro", status=_chat["status"]))
         while self.outbox:
             _sock_send(a, _bot_message(self.outbox.pop(0)))
+        for st in self.tr.take_down():
+            _sock_send(a, st)
 
     def run(self):
         a, b = self.cli, self.up
@@ -14726,7 +14743,12 @@ class _ChatConn:
                 st = self.fx.tick(now)
                 if st:
                     _sock_send(b, st)
+                st = self.tr.take_up()
+                if st:
+                    _sock_send(b, st)
             wait = self.fx.due(now)
+            if self.tr.pending():
+                wait = 0.05 if wait is None else min(wait, 0.05)
             ready = [s for s in (a, b) if s.pending()]
             if not ready:
                 ready = select.select([a, b], [], [], 0.5 if wait is None else max(0.02, min(0.5, wait)))[0]
@@ -14750,6 +14772,10 @@ class _ChatConn:
                             self.fx.incoming(data, self.own)
                         except Exception as e:
                             report_error("chatfx", e)
+                        try:
+                            self.tr.incoming(data, self.own)
+                        except Exception as e:
+                            report_error("chattr", e)
                         _sock_send(a, data)
 
     def _watch_down(self, data):
@@ -15593,6 +15619,404 @@ def chatfx_preview(name, arg):
     return pv
 
 
+# ============================ Chat-Uebersetzer (2.8.0-dev2) ============================
+# Nutzerwunsch 2026-12-12 ("chat übersetzer wäre insane … integrier das vollständig"). Laeuft im Chat-Proxy
+# wie die Animationen: Nachrichten von Mitspielern (Team/Party, auf Wunsch All-Chat und Fluestern) in einer
+# fremden Sprache werden uebersetzt und als zusaetzliche Nachricht NUR LOKAL in den eigenen Chat gelegt
+# ("[RU] hello guys", gleicher Absender) - an Riot geht dabei nichts. ";tr [sprache] text" uebersetzt eine
+# eigene Nachricht vor dem Senden (ohne Sprache: in die zuletzt im Raum erkannte Fremdsprache, sonst Englisch).
+# Uebersetzt wird direkt vom PC ueber Google Translate (translate.googleapis.com, ohne Schluessel) - der
+# Nachrichtentext geht also an Google, nie an rankyoinker.de. Darum aus, bis man es einschaltet (Hinweis).
+CHATTR_LANGS = ("de", "en", "pl", "fr", "es", "tr", "ko", "pt", "ru", "ja")        # Ziel = App-Sprachen
+CHATTR_CODES = frozenset(CHATTR_LANGS + (
+    "it", "nl", "sv", "cs", "uk", "ro", "hu", "el", "fi", "da", "no", "th", "vi", "id", "ar", "zh", "zh-cn",
+    "zh-tw", "bg", "sr", "hr", "sk", "sl", "lt", "lv", "et", "he", "hi", "ms", "tl", "fa", "az", "ka"))
+CHATTR_SHOW = ("chat", "dm")
+CHATTR_MAX_LEN = 400        # laenger wird abgeschnitten (VALORANT erlaubt ohnehin kaum mehr)
+CHATTR_RATE = 40            # hoechstens so viele Anfragen an Google je 60 s
+CHATTR_QUEUE = 12           # so viele warten hoechstens ...
+CHATTR_MAX_AGE = 8.0        # ... und nicht laenger - danach ist der Chat weiter
+CHATTR_PAUSE = 600.0        # nach 429 (zu viele Anfragen) so lange Pause
+CHATTR_ERR_REPORT = 600.0   # Fehler hoechstens so oft an die Telemetrie
+CHATTR_SLANG = frozenset((
+    "gg", "ggs", "ggwp", "wp", "gl", "hf", "glhf", "ff", "ez", "ns", "nt", "nc", "ty", "thx", "np", "lol", "lmao",
+    "xd", "xdd", "ok", "okay", "k", "kk", "rip", "omg", "wtf", "brb", "afk", "eco", "buy", "save", "rush", "push",
+    "rotate", "a", "b", "c", "mid", "ult", "op", "lul", "kekw", "pog", "gj", "mb", "sry", "sorry", "yes", "no",
+    "go", "bruh", "noob", "plant", "defuse", "lurk", "smoke", "flash", "hi", "hey", "yo", "haha", "hahaha", "ah",
+    "oh", "ff15", "pls", "plz", "ace", "clutch", "nice", "gogo"))
+_RE_TR_LETTER = re.compile(r"[^\W\d_]", re.U)
+_RE_TR_WORD = re.compile(r"[^\W\d_]+", re.U)
+_RE_TR_CMD = re.compile(r"^\s*;(?:tr|translate)(?:\s+(.*))?$", re.I | re.S)
+_chattr_stats = {"n": 0, "sent": 0, "last": None, "lastAt": 0.0, "err": None, "errAt": 0.0, "reportAt": 0.0,
+                 "pauseUntil": 0.0, "muc": 0.0}
+_chattr_cache = collections.OrderedDict()
+_chattr_rate = collections.deque()
+_chattr_lock = threading.Lock()
+_chattr_q = queue.Queue()
+_chattr_worker = {"t": None}
+
+
+def _chattr_cfg():
+    tr = _chat.get("tr")
+    if not isinstance(tr, dict):
+        tr = _chat["tr"] = {}
+    if not isinstance(tr.get("on"), bool):
+        tr["on"] = False
+    if tr.get("target") not in ("auto",) + CHATTR_LANGS:
+        tr["target"] = "auto"
+    for k, d in (("en", False), ("all", True), ("dm", False)):
+        if not isinstance(tr.get(k), bool):
+            tr[k] = d
+    if tr.get("show") not in CHATTR_SHOW:
+        tr["show"] = "chat"
+    return tr
+
+
+def _chattr_on():
+    tr = _chat.get("tr")
+    return isinstance(tr, dict) and tr.get("on") is True
+
+
+def _chattr_target(cfg=None):
+    cfg = cfg or _chattr_cfg()
+    if cfg["target"] != "auto":
+        return cfg["target"]
+    lang = _heartbeat_lang()
+    return lang if lang in CHATTR_LANGS else "en"
+
+
+def _chattr_base(code):
+    return str(code or "").lower().split("-", 1)[0]
+
+
+def _chattr_worth(text):
+    """Lohnt sich eine Uebersetzung? Keine Befehle, keine reinen Zahlen/Smileys, kein reiner Gaming-Slang."""
+    t = (text or "").strip()
+    if len(t) < 2 or t.startswith(";"):
+        return False
+    if len(_RE_TR_LETTER.findall(t)) < 2:
+        return False
+    words = _RE_TR_WORD.findall(t.lower())
+    return not (words and all(w in CHATTR_SLANG for w in words))
+
+
+def _chattr_fail(why):
+    now = time.time()
+    _chattr_stats["err"] = str(why)[:160]
+    _chattr_stats["errAt"] = now
+    if now - _chattr_stats["reportAt"] > CHATTR_ERR_REPORT:
+        _chattr_stats["reportAt"] = now
+        report_error("chattr", why if isinstance(why, BaseException) else RuntimeError(str(why)))
+
+
+def _chattr_translate(text, target):
+    """(Quellsprache, Uebersetzung) oder None. Darf blockieren (nur im Hilfsthread / Test-Anfrage aufrufen)."""
+    text = (text or "").strip()[:CHATTR_MAX_LEN]
+    if not text:
+        return None
+    key = (target, text)
+    with _chattr_lock:
+        hit = _chattr_cache.get(key)
+        if hit:
+            _chattr_cache.move_to_end(key)
+            return hit
+        now = time.time()
+        if now < _chattr_stats["pauseUntil"]:
+            return None
+        while _chattr_rate and now - _chattr_rate[0] > 60:
+            _chattr_rate.popleft()
+        if len(_chattr_rate) >= CHATTR_RATE:
+            return None
+        _chattr_rate.append(now)
+    url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%s&dt=t&q=%s"
+           % (urllib.parse.quote(target), urllib.parse.quote(text)))
+    try:
+        status, data = _http(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}, timeout=6)
+    except Exception as e:
+        _chattr_fail(e)
+        return None
+    if status == 429:
+        _chattr_stats["pauseUntil"] = time.time() + CHATTR_PAUSE
+        _chattr_fail("google 429 - pause")
+        return None
+    if status != 200 or not isinstance(data, list) or not data or not isinstance(data[0], list):
+        _chattr_fail("google http %s" % status)
+        return None
+    out = "".join(seg[0] for seg in data[0] if isinstance(seg, list) and seg and isinstance(seg[0], str)).strip()
+    src = data[2] if len(data) > 2 and isinstance(data[2], str) else ""
+    res = (src.lower(), out)
+    with _chattr_lock:
+        _chattr_cache[key] = res
+        while len(_chattr_cache) > 400:
+            _chattr_cache.popitem(last=False)
+    _chattr_stats["err"] = None
+    return res
+
+
+def _chattr_loop():
+    while True:
+        job = _chattr_q.get()
+        res = None
+        if job.get("must") or time.time() - job["at"] <= CHATTR_MAX_AGE:
+            try:
+                res = _chattr_translate(job["text"], job["target"])
+            except Exception as e:
+                _chattr_fail(e)
+        elif not job.get("must"):
+            continue
+        try:
+            job["done"](res)
+        except Exception as e:
+            report_error("chattr", e)
+
+
+def _chattr_submit(job):
+    """job: text, target, done(res), at, must (eigene ;tr-Nachricht: nie verwerfen, notfalls Original senden)."""
+    if not job.get("must") and _chattr_q.qsize() >= CHATTR_QUEUE:
+        return
+    t = _chattr_worker["t"]
+    if t is None or not t.is_alive():
+        t = _chattr_worker["t"] = threading.Thread(target=_chattr_loop, daemon=True, name="chattr")
+        t.start()
+    _chattr_q.put(job)
+
+
+def _chattr_restanza(head, text, keep_id=False):
+    """Kopie einer Nachricht (gleicher Kopf: Absender/Raum/Typ) mit neuem Text. keep_id: eigene ;tr-Nachricht
+    behaelt ihre id (der Client ordnet das Echo des Servers darueber zu), eingespielte Uebersetzungen bekommen
+    eine eigene (ry-tr-…, damit sie die Originalnachricht nicht ersetzen)."""
+    if not keep_id:
+        nid = ("ry-tr-" + secrets.token_hex(6)).encode("ascii")
+        h, n = re.subn(rb"(\sid\s*=\s*)(['\"]).*?\2", lambda m: m.group(1) + b"'" + nid + b"'", head, count=1, flags=re.S)
+        head = h if n else head[:-1] + b" id='" + nid + b"'>"
+    return head + b"<body>" + _xml_text(text).encode("utf-8") + b"</body></message>"
+
+
+def _chattr_name(puuid):
+    e = _name_cache.get(puuid)
+    name = e[1] if isinstance(e, tuple) and len(e) > 1 and isinstance(e[1], str) else ""
+    return name.split("#", 1)[0] if name and not _name_hidden(name) else ""
+
+
+class _ChatTr:
+    """Uebersetzer EINER Chat-Verbindung. Ergebnisse kommen aus dem Hilfsthread (darum mit Sperre)."""
+
+    def __init__(self):
+        self.carry = b""
+        self.down = []          # fertige Stanzas fuer den Client (eingespielte Uebersetzungen)
+        self.up = []            # fertige Stanzas fuer den Server (eigene ;tr-Nachrichten)
+        self.room_lang = {}     # Raum -> zuletzt erkannte Fremdsprache (Ziel fuer ";tr text")
+        self.lock = threading.Lock()
+
+    def pending(self):
+        return bool(self.down or self.up)
+
+    def take_down(self):
+        with self.lock:
+            out, self.down = self.down, []
+        return out
+
+    def take_up(self):
+        with self.lock:
+            return self.up.pop(0) if self.up else None
+
+    # ---- eigene Nachricht: ";tr [sprache] text" ----
+    def outgoing(self, stanza):
+        head_end = _start_tag_end(stanza)
+        if head_end is None:
+            return None
+        head = stanza[:head_end]
+        if head.endswith(b"/>"):
+            return None
+        a = _fx_attrs(head)
+        typ = a.get("type")
+        if typ not in ("groupchat", "chat"):
+            return None
+        m = _RE_BODY.search(stanza)
+        if not m:
+            return None
+        body = _xml_untext(m.group(1).decode("utf-8", "replace"))
+        c = _RE_TR_CMD.match(body)
+        if not c:
+            return None
+        rest = (c.group(1) or "").strip()
+        if not rest:
+            return b""                         # nur ";tr" - nichts senden
+        to = a.get("to") or ""
+        room = (_fx_room(to) or to.split("/", 1)[0]) if typ == "groupchat" else to.split("/", 1)[0]
+        tok = rest.split(None, 1)
+        if len(tok) == 2 and tok[0].lower() in CHATTR_CODES:
+            target, text = tok[0].lower(), tok[1].strip()
+        else:
+            target, text = self.room_lang.get(room) or "en", rest
+        text = text[:CHATTR_MAX_LEN]
+
+        def done(res):
+            out = res[1] if res and res[1] else text   # Uebersetzung ging nicht -> Original statt gar nichts
+            with self.lock:
+                self.up.append(_chattr_restanza(head, out, keep_id=True))
+            _chattr_stats["sent"] += 1
+            record_feature("chattr_send")
+        _chattr_submit({"text": text, "target": target, "done": done, "at": time.time(), "must": True})
+        return b""
+
+    # ---- Nachrichten der anderen ----
+    def incoming(self, data, own):
+        if not _chattr_on():
+            self.carry = b""
+            return
+        buf = self.carry + data
+        if b"<message" not in buf:
+            self.carry = b""
+            return
+        pos = 0
+        while True:
+            i = buf.find(b"<message", pos)
+            if i < 0:
+                self.carry = b""
+                return
+            end = _stanza_end(buf[i:], b"message")
+            if end is None:
+                self.carry = buf[i:] if len(buf) - i < 65536 else b""
+                return
+            if end < 0:
+                pos = i + 8
+                continue
+            try:
+                self._incoming_one(buf[i:i + end], own)
+            except Exception as e:
+                report_error("chattr", e)
+            pos = i + end
+
+    def _incoming_one(self, st, own):
+        head_end = _start_tag_end(st)
+        if head_end is None or b"<body" not in st or b"urn:xmpp:delay" in st or b"<delay" in st:
+            return
+        head = st[:head_end]
+        if head.endswith(b"/>"):
+            return
+        a = _fx_attrs(head)
+        typ, src = a.get("type"), a.get("from") or ""
+        if (a.get("id") or "").startswith("ry-") or CHAT_BOT_ID in src:
+            return                             # eigene Einspielungen, Animationen, Kontakt "RankYoinker"
+        cfg = _chattr_cfg()
+        if typ == "groupchat":
+            room = _fx_room(src)
+            if not room or "/" not in src:
+                return
+            who = src.split("/", 1)[1].split("@", 1)[0]
+            low, local = room.lower(), room.split("@", 1)[0].lower()
+            if "ares-coregame" in low and "all" in local:
+                if not cfg["all"]:
+                    return
+                kind = "all"
+            else:
+                kind = "party" if "ares-parties" in low else "team"
+            _chattr_stats["muc"] = time.time()
+        elif typ == "chat":
+            if not cfg["dm"]:
+                return
+            who, room, kind = src.split("@", 1)[0], src.split("/", 1)[0], "dm"
+        else:
+            return
+        if not who or (own and own.split(b"@", 1)[0].decode("utf-8", "replace") == who):
+            return                             # eigenes Echo
+        m = _RE_BODY.search(st)
+        body = _xml_untext(m.group(1).decode("utf-8", "replace")).strip() if m else ""
+        if not _chattr_worth(body):
+            return
+        target = _chattr_target(cfg)
+        text = body[:CHATTR_MAX_LEN]
+        show, want_en = cfg["show"], cfg["en"]
+
+        def done(res):
+            if not res:
+                return
+            src_lang, out = res
+            base = _chattr_base(src_lang)
+            if base and base != target:
+                self.room_lang[room] = base
+            if (not out or not base or base == target or (base == "en" and not want_en and target != "en")
+                    or out.casefold() == text.casefold()):
+                return
+            label = "[%s] " % base.upper()
+            if show == "dm":
+                name = _chattr_name(who) or {"team": "Team", "party": "Party", "all": "All", "dm": ""}[kind]
+                stanza = _bot_message(label + (name + ": " if name else "") + out)
+            else:
+                stanza = _chattr_restanza(head, label + out)
+            with self.lock:
+                self.down.append(stanza)
+            _chattr_stats["n"] += 1
+            _chattr_stats["last"] = base
+            _chattr_stats["lastAt"] = time.time()
+            record_feature("chattr_shown")
+        _chattr_submit({"text": text, "target": target, "done": done, "at": time.time()})
+
+
+def chattr_state():
+    cfg = _chattr_cfg()
+    with _chat_lock:
+        conns = len(_chat["conns"])
+    now = time.time()
+    return {
+        "ok": True, "on": cfg["on"], "target": cfg["target"], "targetEff": _chattr_target(cfg), "en": cfg["en"],
+        "all": cfg["all"], "dm": cfg["dm"], "show": cfg["show"], "langs": list(CHATTR_LANGS),
+        "connected": conns > 0, "rc": _chat_rc_state(), "inMatchChat": now - _chattr_stats["muc"] < 600,
+        "n": _chattr_stats["n"], "sent": _chattr_stats["sent"], "last": _chattr_stats["last"],
+        "lastAt": int(_chattr_stats["lastAt"] * 1000),
+        "err": _chattr_stats["err"] if now - _chattr_stats["errAt"] < 300 else None,
+        "paused": now < _chattr_stats["pauseUntil"],
+    }
+
+
+def chattr_set(body):
+    if not isinstance(body, dict):
+        return {"ok": False, "error": "bad-body"}
+    turn_on = False
+    with _chat_lock:
+        cfg = _chattr_cfg()
+        if isinstance(body.get("on"), bool):
+            turn_on = body["on"] and not cfg["on"]
+            cfg["on"] = body["on"]
+        if body.get("target") in ("auto",) + CHATTR_LANGS:
+            cfg["target"] = body["target"]
+        for k in ("en", "all", "dm"):
+            if isinstance(body.get(k), bool):
+                cfg[k] = body[k]
+        if body.get("show") in CHATTR_SHOW:
+            cfg["show"] = body["show"]
+        if turn_on and not _chat["used"]:
+            _chat["used"] = True               # Proxy + automatisches Umleiten des Riot Clients einschalten
+        _chat_save()
+    if turn_on:
+        _chat_auto["seen"] = None
+        record_feature("chattr_on")
+
+        def warm():
+            try:
+                _chat_start()
+                _chat_cert_ensure(now_ok=True)
+            except Exception as e:
+                report_error("chattr", e)
+        threading.Thread(target=warm, daemon=True).start()
+    return chattr_state()
+
+
+def chattr_test(body):
+    """Probe-Uebersetzung aus den Einstellungen (zaehlt mit gegen das Limit, wie eine echte)."""
+    text = str((body or {}).get("text") or "").strip()[:CHATTR_MAX_LEN]
+    if not text:
+        return {"ok": False, "error": "empty"}
+    target = _chattr_target()
+    res = _chattr_translate(text, target)
+    if not res:
+        return {"ok": False, "error": "paused" if time.time() < _chattr_stats["pauseUntil"] else "failed",
+                "detail": _chattr_stats["err"]}
+    return {"ok": True, "src": _chattr_base(res[0]), "target": target, "text": res[1],
+            "same": _chattr_base(res[0]) == target}
+
+
 # ============================ HTTP ============================
 
 # Antworten werden nur für die eigene Seite freigegeben, nicht mehr für jede
@@ -15871,6 +16295,13 @@ class Handler(BaseHTTPRequestHandler):
             # Schaltet ggf. den Chat-Proxy ein (startet spaeter den Riot Client neu) -> nur am PC selbst
             if self._local_only():
                 self._safe(lambda: chatfx_set(body))
+        elif path == "/api/chattr":
+            # schaltet ggf. den Chat-Proxy ein -> nur am PC selbst
+            if self._local_only():
+                self._safe(lambda: chattr_set(body))
+        elif path == "/api/chattr/test":
+            if self._local_only():
+                self._safe(lambda: chattr_test(body))
         elif path == "/api/chat/launch":
             # Beendet ggf. Riot Client und Spiele -> nur am PC selbst
             if self._local_only():
@@ -16260,6 +16691,8 @@ class Handler(BaseHTTPRequestHandler):
             self._safe(chat_state)
         elif path == "/api/chatfx":
             self._safe(chatfx_state)
+        elif path == "/api/chattr":
+            self._safe(chattr_state)
         elif path == "/api/chatfx/preview":
             self._safe(lambda: chatfx_preview(q.get("cmd", [""])[0], q.get("arg", [""])[0]))
         elif path == "/api/chat/debug":

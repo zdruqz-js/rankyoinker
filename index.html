@@ -3333,6 +3333,24 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 .acc-custom{--sw:conic-gradient(#ff4655,#f2c14e,#3ddc84,#22c7d6,#4d8dff,#9b6bff,#ff4fb3,#ff4655); overflow:hidden;}
 .acc-custom.on{--sw:var(--accent);}
 .acc-custom input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0;}
+
+/* ===== Chat-Uebersetzer (2.8.0-dev2) ===== */
+.ctr-chat{min-height:150px;}
+#ctrTargetDrop, #ctrShowDrop{width:260px;}
+@media (max-width:640px){ #ctrTargetDrop, #ctrShowDrop{width:100%;} }
+.ctr-out{color:#fff; animation:ctrIn 3.6s ease infinite;}
+.ctr-out .ctr-lang{font:700 11px var(--font-mono); color:var(--accent); letter-spacing:.04em;}
+@keyframes ctrIn{0%,12%{opacity:0; transform:translateY(4px);} 22%,100%{opacity:1; transform:none;}}
+html.perf .ctr-out{animation:none;}
+.ctr-test{display:flex; gap:10px; margin:10px 2px 0;}
+.ctr-test input{flex:1; min-width:0; height:40px; padding:0 14px; border-radius:12px; border:1px solid var(--line-2); background:var(--surface-2);
+  color:var(--text); font:500 13.5px var(--font-body); outline:none; transition:border-color .2s ease;}
+.ctr-test input:focus{border-color:var(--accent-line);}
+.ctr-test .pbtn{height:40px; flex:none;}
+.ctr-result{margin:10px 2px 0; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--surface); font:500 13.5px/1.45 var(--font-body);}
+.ctr-result .ctr-lang{font:700 11px var(--font-mono); color:var(--accent); margin-right:6px;}
+.ctr-result.bad{color:var(--text-2);}
+.ctr-send code{font:600 12px var(--font-mono); color:var(--accent); background:var(--surface-2); padding:1px 6px; border-radius:6px;}
 </style>
 </head>
 <body>
@@ -3548,6 +3566,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
       <button type="button" class="set-nav-btn" data-sec="display" role="tab"><span class="sn-ic" data-ic="sparkles"></span><span data-i18n="settings_display_label">Darstellung</span></button>
       <button type="button" class="set-nav-btn" data-sec="overlay" role="tab" id="setNavOverlay" hidden><span class="sn-ic" data-ic="layers"></span><span data-i18n="settings_overlay_label">Spiel-Overlay</span></button>
       <button type="button" class="set-nav-btn" data-sec="chatfx" role="tab" id="setNavChatfx" hidden><span class="sn-ic" data-ic="chat"></span><span data-i18n="chatfx_nav">Chat-Animationen</span></button>
+      <button type="button" class="set-nav-btn" data-sec="chattr" role="tab" id="setNavChattr" hidden><span class="sn-ic" data-ic="globe"></span><span data-i18n="chattr_nav">Chat-Übersetzer</span></button>
       <button type="button" class="set-nav-btn" data-sec="connect" role="tab"><span class="sn-ic" data-ic="link"></span><span data-i18n="settings_connect_label">Verbinden</span></button>
       <button type="button" class="set-nav-btn" data-sec="about" role="tab"><span class="sn-ic" data-ic="info"></span><span data-i18n="set_nav_about">Info</span></button>
     </div>
@@ -3771,6 +3790,64 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
           </div>
         </div>
         <p class="set-note" data-i18n="chatfx_credit">Animationen von dsk.wtf (RankYoinker-Team), erweitert für RankYoinker.</p>
+      </div>
+    </section>
+    <section class="set-sec" data-sec="chattr" id="chattrSection" hidden>
+      <header class="set-head"><h4 data-i18n="chattr_nav">Chat-Übersetzer</h4><p data-i18n="chattr_desc">Übersetzt fremdsprachige Nachrichten im VALORANT-Chat automatisch in deine Sprache.</p></header>
+      <div class="set-group">
+        <button type="button" class="lol-toggle set-toggle set-row" id="chattrToggle" role="switch" aria-checked="false">
+          <span class="set-ic" data-ic="globe"></span>
+          <span class="st-txt"><span class="lbl" data-i18n="chattr_on">Chat-Übersetzer aktivieren</span><small data-i18n="chattr_on_hint">Übersetzungen erscheinen nur bei dir im Chat – deine Mitspieler sehen nichts davon. Läuft über den Chat-Proxy wie der Online-Status.</small></span>
+          <span class="sw"></span>
+        </button>
+      </div>
+      <div class="cfx-status" id="ctrStatus" hidden></div>
+      <div class="cfx-stage ctr-stage">
+        <div class="cfx-chat ctr-chat" aria-hidden="true">
+          <div class="cfx-line cfx-old"><b class="cfx-team">(Team) Sage:</b> <span>gl hf</span></div>
+          <div class="cfx-line ctr-in"><b class="cfx-team">(Team) Ivan:</b> <span>Давай пушим B, у меня есть флешка</span></div>
+          <div class="cfx-line ctr-out"><b class="cfx-team">(Team) Ivan:</b> <span class="ctr-lang">[RU]</span> <span data-i18n="chattr_demo_out">Lass uns B pushen, ich habe Flash</span></div>
+        </div>
+        <div class="cfx-stage-cap"><span class="eyebrow" data-i18n="chattr_demo_label">Beispiel</span><code>;tr ru …</code></div>
+      </div>
+      <div class="set-glabel" data-i18n="chattr_test">Ausprobieren</div>
+      <div class="ctr-test">
+        <input type="text" id="ctrTestIn" maxlength="300" autocomplete="off" spellcheck="false" data-i18n-placeholder="chattr_test_ph" placeholder="Text in einer anderen Sprache eingeben …">
+        <button type="button" class="pbtn go" id="ctrTestBtn"><span data-ic="globe"></span><span data-i18n="chattr_test_btn">Übersetzen</span></button>
+      </div>
+      <div class="ctr-result" id="ctrTestOut" hidden></div>
+      <div class="set-glabel" data-i18n="chattr_send_title">Eigene Nachrichten übersetzen</div>
+      <p class="set-note ctr-send" data-i18n-html="chattr_send_hint">Tippe <code>;tr en Text</code> oder <code>;tr Text</code> – ohne Sprache geht es in die Sprache, die im Chat zuletzt erkannt wurde.</p>
+      <div class="set-glabel" data-i18n="chattr_options">Optionen</div>
+      <div class="cfx-opts" id="ctrOpts">
+        <div class="set-group">
+          <div class="set-row set-field">
+            <span class="set-ic" data-ic="globe"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="chattr_target">Übersetzen in</span></span>
+            <div class="cdrop" id="ctrTargetDrop"></div>
+          </div>
+          <button type="button" class="lol-toggle set-toggle set-row" id="ctrEn" role="switch" aria-checked="false">
+            <span class="set-ic" data-ic="chat"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="chattr_en">Englisch auch übersetzen</span><small data-i18n="chattr_en_hint">Aus: englische Nachrichten bleiben, wie sie sind.</small></span>
+            <span class="sw"></span>
+          </button>
+          <button type="button" class="lol-toggle set-toggle set-row" id="ctrAll" role="switch" aria-checked="true">
+            <span class="set-ic" data-ic="users"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="chattr_all">All-Chat übersetzen</span><small data-i18n="chattr_all_hint">Auch Nachrichten der Gegner.</small></span>
+            <span class="sw"></span>
+          </button>
+          <button type="button" class="lol-toggle set-toggle set-row" id="ctrDm" role="switch" aria-checked="false">
+            <span class="set-ic" data-ic="lock"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="chattr_dm">Flüsternachrichten übersetzen</span><small data-i18n="chattr_dm_hint">Private Nachrichten von Freunden.</small></span>
+            <span class="sw"></span>
+          </button>
+          <div class="set-row set-field">
+            <span class="set-ic" data-ic="eye"></span>
+            <span class="st-txt"><span class="lbl" data-i18n="chattr_show">Anzeigen als</span><small data-i18n="chattr_show_hint">Falls Übersetzungen im Spiel-Chat nicht auftauchen: auf „Nachricht vom RankYoinker-Kontakt“ stellen.</small></span>
+            <div class="cdrop" id="ctrShowDrop"></div>
+          </div>
+        </div>
+        <p class="set-note" data-i18n="chattr_privacy">Übersetzt wird über Google Translate direkt von deinem PC aus. Nur der Nachrichtentext geht an Google – nie an RankYoinker.</p>
       </div>
     </section>
     <section class="set-sec" data-sec="connect">
@@ -8873,6 +8950,106 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     setTimeout(refresh, 0);
   })();
 
+  // ================= CHAT-UEBERSETZER (2.8.0-dev2) =================
+  // Dienst: Abschnitt "Chat-Uebersetzer" (_ChatTr im Chat-Proxy). Hier nur Schalter, Optionen, Status und Probe.
+  (function initChatTr(){
+    const sec = document.getElementById('chattrSection');
+    if(!sec || ON_PHONE) return;
+    const $ = id => document.getElementById(id);
+    const nav = $('setNavChattr'), toggle = $('chattrToggle'), statusEl = $('ctrStatus'), opts = $('ctrOpts');
+    const testIn = $('ctrTestIn'), testBtn = $('ctrTestBtn'), testOut = $('ctrTestOut');
+    const SW = {en: $('ctrEn'), all: $('ctrAll'), dm: $('ctrDm')};
+    const LANG_NAMES = {de: 'Deutsch', en: 'English', pl: 'Polski', fr: 'Français', es: 'Español', tr: 'Türkçe',
+                        ko: '한국어', pt: 'Português', ru: 'Русский', ja: '日本語'};
+    let st = null, drops = null, busy = false;
+    if(LANG === 'ru'){   // Beispiel waere sonst Russisch -> Russisch
+      const inEl = sec.querySelector('.ctr-in span'), lab = sec.querySelector('.ctr-out .ctr-lang');
+      if(inEl) inEl.textContent = 'Vamos a pushear B, tengo flash';
+      if(lab) lab.textContent = '[ES]';
+    }
+    const setSw = (el, on) => { el.classList.toggle('on', !!on); el.setAttribute('aria-checked', on ? 'true' : 'false'); };
+    function paintStatus(){
+      if(!st || !st.on){ statusEl.hidden = true; return; }
+      let cls = 'wait', txt = t('chatfx_status_wait'), btn = '';
+      if(st.rc === 'foreign'){ cls = 'bad'; txt = t('chattr_status_restart'); btn = `<button class="pbtn go" id="ctrRestart">${svgIcon('refresh', 12)}${esc(t('chatfx_restart_btn'))}</button>`; }
+      else if(st.connected && st.inMatchChat){ cls = 'ok'; txt = t('chatfx_status_ready'); }
+      else if(st.connected){ cls = 'ok'; txt = t('chattr_status_connected'); }
+      else if(st.rc === 'none'){ txt = t('chatfx_status_norc'); }
+      if(st.paused){ cls = 'bad'; txt = t('chattr_status_paused'); }
+      else if(st.err && cls === 'ok'){ cls = 'wait'; txt = t('chattr_status_err'); }
+      if(st.n) txt += ' · ' + t('chattr_status_count', {n: st.n});
+      statusEl.className = 'cfx-status ' + cls;
+      statusEl.innerHTML = `<span class="cfx-dot"></span><span class="cfx-st-txt">${esc(txt)}</span>${btn}`;
+      statusEl.hidden = false;
+      const rb = $('ctrRestart');
+      if(rb) rb.addEventListener('click', () => chatLaunch('riot', false, rb));
+    }
+    function paintAll(){
+      if(!st) return;
+      setSw(toggle, st.on);
+      opts.classList.toggle('off', !st.on);
+      Object.keys(SW).forEach(k => setSw(SW[k], st[k]));
+      paintStatus();
+      if(!drops){
+        const auto = t('chattr_target_auto') + ' (' + (LANG_NAMES[st.targetEff] || st.targetEff) + ')';
+        drops = {
+          target: makeDropdown($('ctrTargetDrop'),
+            [{value: 'auto', label: auto}].concat((st.langs || []).map(c => ({value: c, label: LANG_NAMES[c] || c}))),
+            st.target, v => save({target: v})),
+          show: makeDropdown($('ctrShowDrop'),
+            [{value: 'chat', label: t('chattr_show_chat')}, {value: 'dm', label: t('chattr_show_dm')}], st.show, v => save({show: v})),
+        };
+      }
+    }
+    function save(patch){
+      if(busy || !st) return;
+      busy = true;
+      Object.assign(st, patch);
+      paintAll();
+      api('/api/chattr', patch).then(j => { busy = false; if(j && j.ok){ st = j; paintAll(); } else refresh(); })
+        .catch(() => { busy = false; refresh(); });
+    }
+    function refresh(){
+      return fetch(LOG_URL + '/api/chattr', {cache: 'no-store'}).then(r => r.json()).then(j => {
+        if(!j || !j.ok) return;
+        const first = !st;
+        st = j;
+        sec.hidden = false; nav.hidden = false;
+        if(first && sidebar.classList.contains('open')) showSetSec(setSec);
+        paintAll();
+      }).catch(() => {});
+    }
+    toggle.addEventListener('click', () => {
+      if(!st) return;
+      if(st.on){ save({on: false}); return; }
+      riskGate('chattr', () => {
+        save({on: true});
+        toast('success', t('chattr_toast_on'), t('chattr_toast_on_msg'), {id: 'chattr', dur: 7000});
+      });
+    });
+    Object.keys(SW).forEach(k => SW[k].addEventListener('click', () => { if(st) save({[k]: !st[k]}); }));
+    function runTest(){
+      const text = testIn.value.trim();
+      if(!text || testBtn.disabled) return;
+      testBtn.disabled = true;
+      api('/api/chattr/test', {text}).then(j => {
+        testBtn.disabled = false;
+        testOut.hidden = false;
+        if(j && j.ok && !j.same){
+          testOut.className = 'ctr-result';
+          testOut.innerHTML = `<span class="ctr-lang">[${esc(String(j.src || '?').toUpperCase())}]</span>${esc(j.text)}`;
+        } else {
+          testOut.className = 'ctr-result bad';
+          testOut.textContent = t(j && j.ok ? 'chattr_test_same' : 'chattr_test_fail');
+        }
+      }).catch(() => { testBtn.disabled = false; testOut.hidden = false; testOut.className = 'ctr-result bad'; testOut.textContent = t('chattr_test_fail'); });
+    }
+    testBtn.addEventListener('click', runTest);
+    testIn.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); runTest(); } });
+    setInterval(() => { if(sidebar.classList.contains('open') && setSec === 'chattr' && !busy) refresh(); }, 4000);
+    setTimeout(refresh, 0);
+  })();
+
   // ================= AGENTENAUSWAHL =================
   let ownedAgents = null, pickSelected = null, pickTaken = {}, pickLocked = false, ownPuuid = null;
   let pregameLive = null;   // Live-Stand der Agentenauswahl (alle Verbündeten)
@@ -9283,6 +9460,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
     lol_pick:   {icon:'shield',  eyebrow: () => 'League · ' + t('lol_auto_pick_short'), facts:[['zap','risk_fact_lol_auto','']]},
     skins:      {icon:'layers',  eyebrow: () => 'Skins', facts:[['layers','risk_fact_skins','ok']]},
     chatfx:     {icon:'chat',    eyebrow: () => t('chatfx_nav'), facts:[['chat','risk_fact_chatfx','bad'], ['users','risk_fact_chatfx_who','']]},
+    chattr:     {icon:'globe',   eyebrow: () => t('chattr_nav'), facts:[['globe','risk_fact_chattr_google',''], ['eye','risk_fact_chattr_local','ok']]},
   };
   // "ry_risk2_": mit 2.5.13 muss jeder neu bestaetigen (auch Instalock, vorher vry_instalock_risk_ack)
   const riskKey = (f) => 'ry_risk2_' + f;
@@ -13624,7 +13802,7 @@ html.perf .bi.owned img, html.perf .shop-card.owned img.sk{filter:grayscale(.3) 
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.8.0-dev1";
+const CURRENT_VERSION = "2.8.0-dev2";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
