@@ -2701,6 +2701,14 @@ def render_test(state_path, out_dir):
             gdi.free(gdi.render(fn(), 1.0, os.path.join(out_dir, "%s-%s.png" % (name, lang))))
             if lang == "en":                    # fuer englische Schaubilder (README, Website) auch scharf
                 gdi.free(gdi.render(fn(), 1.5, os.path.join(out_dir, "%s-%s@1.5x.png" % (name, lang))))
+    # Eigene Akzentfarbe (2.8.0): dieselben Panels in Lila und Gelb (helle Farbe -> dunkle Knopfschrift)
+    gdi.lang = st.get("lang")
+    for acc in ("#9b6bff", "#f2c14e"):
+        apply_accent(acc)
+        for name, fn in jobs:
+            if name in ("pregame", "board", "card", "lol"):
+                gdi.free(gdi.render(fn(), 1.0, os.path.join(out_dir, "accent-%s-%s.png" % (acc[1:], name))))
+    apply_accent(ACCENT_DEFAULT)
     return 0
 
 

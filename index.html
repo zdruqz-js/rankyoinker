@@ -319,7 +319,9 @@ body.lol-mode:has(#lolStatusOverlay.open) #lolTabs{opacity:0; pointer-events:non
   opacity:0; pointer-events:none; transition:opacity .4s ease;
 }
 .sidebar-overlay.open{opacity:1; pointer-events:auto;}
-.set-close{position:absolute; top:16px; right:16px; z-index:6;}
+/* deckend: beim Scrollen laufen Zeilen/Dropdowns darunter durch (vorher schienen sie durch den Knopf) */
+.set-close{position:absolute; top:16px; right:16px; z-index:6; background:#1b1b1f;}
+.set-close:hover{background:#26262b;}
 /* Offenes Dropdown liegt immer über den folgenden Feldern (League-Lobby/Champ Select) */
 .lc-field, .llb-field{position:relative;}
 .lc-field:has(.cdrop.open), .llb-field:has(.cdrop.open), .lol-lobbybar:has(.cdrop.open){z-index:40;}
@@ -4163,6 +4165,8 @@ html.perf .ctr-out{animation:none;}
   // t(key, vars): einfache Platzhalter-Ersetzung mit {name}. Fehlt ein
   // Schlüssel in der aktuellen Sprache, fällt es auf Deutsch zurück,
   // dann auf den Schlüssel selbst (damit nie "undefined" sichtbar wird).
+  // "League of Legends" nie mitten im Namen umbrechen (Warte-Karte, z. B. Koreanisch: "League / of Legends")
+  function gameNameNbsp(str){ return String(str).split('League of Legends').join('League\u00a0of\u00a0Legends'); }
   function t(key, vars){
     const fallback = STRINGS.de || {};
     const table = STRINGS[LANG] || fallback;
@@ -5445,7 +5449,7 @@ html.perf .ctr-out{animation:none;}
     const showWaiting = (hintKey, serviceOk) => {
       statusCard.className = 'status-card wait';
       setStatusIcon(waitAny ? 'brand-auto' : 'brand');
-      statusCardTitle.textContent = t(waitAny ? 'waiting_for_any' : 'waiting_for_valorant');
+      statusCardTitle.textContent = gameNameNbsp(t(waitAny ? 'waiting_for_any' : 'waiting_for_valorant'));
       statusCardText.innerHTML = `<span class="wait-hint">${t(waitAny ? 'start_any_hint' : hintKey)}</span>`;
       pills = waitAny
         ? `<div class="status-pill ${serviceOk ? 'ok' : 'bad'}"><i></i>${esc(t(serviceOk ? 'status_service_ready' : 'status_service_down'))}</div>`
@@ -8808,10 +8812,12 @@ html.perf .ctr-out{animation:none;}
       const rb = $('cfxRestart');
       if(rb) rb.addEventListener('click', () => chatLaunch('riot', false, rb));
     }
+    // Beschreibung in der App-Sprache (Keys chatfx_h_<befehl>, seit 2.8.1), neue Befehle ohne Key: Englisch aus chat_fx.py
+    function cfxHelp(c){ const k = 'chatfx_h_' + c.name, v = t(k); return v !== k ? v : (c.help || ''); }
     function matches(c){
       if(tab !== 'all' && c.group !== tab) return false;
       if(!query) return true;
-      const hay = [c.name, c.help || '', ...(c.aliases || [])].join(' ').toLowerCase();
+      const hay = [c.name, cfxHelp(c), c.help || '', ...(c.aliases || [])].join(' ').toLowerCase();
       return query.split(/\s+/).every(w => hay.includes(w));
     }
     const visible = () => cat().filter(matches).sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
@@ -8831,7 +8837,7 @@ html.perf .ctr-out{animation:none;}
         if(tab === 'all' && !query && c.group !== last){ html += `<div class="cfx-gh">${esc(t('chatfx_group_' + c.group))}</div>`; last = c.group; }
         const on = !off.has(c.name);
         html += `<div class="cfx-cmdbtn${on ? '' : ' off'}${c.name === sel ? ' sel' : ''}" role="option" aria-selected="${c.name === sel}" data-cmd="${esc(c.name)}">
-          <span class="cfx-t"><b>;${esc(c.name)}</b><small>${esc(c.help || '')}</small></span>
+          <span class="cfx-t"><b>;${esc(c.name)}</b><small>${esc(cfxHelp(c))}</small></span>
           <span class="cfx-sw" data-tip="${esc(t(on ? 'chatfx_cmd_on' : 'chatfx_cmd_off'))}" role="switch" aria-checked="${on}"></span></div>`;
       });
       list.innerHTML = html;
@@ -8843,7 +8849,7 @@ html.perf .ctr-out{animation:none;}
       const on = !offSet().has(c.name);
       infoName.textContent = ';' + c.name;
       infoGroup.textContent = t('chatfx_group_' + c.group);
-      infoHelp.textContent = c.help || '';
+      infoHelp.textContent = cfxHelp(c);
       infoCmd.textContent = cmdText(c.name);
       infoSw.setAttribute('aria-checked', on ? 'true' : 'false');
     }
@@ -11758,7 +11764,7 @@ html.perf .ctr-out{animation:none;}
     } else {
       icon.className = 'status-icon brand';
       icon.innerHTML = lolBrandIcon(30);
-      document.getElementById('lolStatusTitle').textContent = t('waiting_for_lol');
+      document.getElementById('lolStatusTitle').textContent = gameNameNbsp(t('waiting_for_lol'));
       document.getElementById('lolStatusText').textContent = t('lol_not_running_hint');
     }
   }
