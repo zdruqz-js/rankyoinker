@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.8.0"
+APP_VERSION = "2.8.1-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -17368,6 +17368,11 @@ if __name__ == "__main__":
         # dieses Sicherheitsnetz unter Windows nie zuverlässig, und zwei
         # Instanzen liefen parallel weiter, ohne dass es je einen Fehler gab.
         ThreadingHTTPServer.allow_reuse_address = False
+        # Warteschlange fuer noch nicht angenommene Verbindungen: Python-Standard ist 5. Unter Windows
+        # wird jede weitere Verbindung dann sofort abgewiesen (Linux wartet) - beim Laden schickt die
+        # Seite aber 10 Sprachdateien + Bilder gleichzeitig, gerade nach einem Update-Neustart, wenn der
+        # Dienst noch voll beschaeftigt ist. Bis 2.8.0 fehlten dann einzelne Sprachen (2.8.1-dev1).
+        ThreadingHTTPServer.request_queue_size = 128
         main_server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     except OSError:
         raise SystemExit(0)  # Port belegt -> Instanz laeuft schon

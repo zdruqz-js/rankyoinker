@@ -390,6 +390,8 @@ button.set-row:focus-visible, a.set-row:focus-visible{outline:2px solid var(--ac
 .set-row small.st-rec, .look-tile small.st-rec{color:var(--accent); font-weight:600;}
 .set-field .cdrop{flex:none; width:200px;}
 .set-field .cdrop-btn{height:40px;}
+/* Sprachen: alle 10 ohne verstecktes Scrollen (bei 260px sah man nur 7 und hielt den Rest fuer weg) */
+#langDrop .cdrop-list{max-height:min(440px, 72vh);}
 /* Schalter als Zeile: Schalter rechts, die Zeile selbst ist der Knopf */
 .set-group .lol-toggle.set-toggle{min-height:66px; padding:12px 16px; border:0; border-radius:0; background:transparent; align-items:center;}
 .set-group > .lol-toggle.set-toggle:first-child{border-top-left-radius:17px; border-top-right-radius:17px;}
@@ -4073,16 +4075,30 @@ html.perf .ctr-out{animation:none;}
   // nur "eine weitere Datei reinlegen", kein Code hier aendert sich dafuer.
   // Label, reviewedBy (wer die Uebersetzung von Hand geprueft hat) und locale
   // (fuer Datums-/Zahlenformat) stehen direkt in der jeweiligen Datei.
+  // Bis 2.8.0 fiel eine Sprache still aus der Liste, sobald EINE ihrer Anfragen scheiterte (der Dienst
+  // wies unter Windows nach 5 wartenden Verbindungen weitere ab, v. a. direkt nach einem Update-Neustart) -
+  // war es die gespeicherte Sprache, sprang die App obendrein auf Englisch. Jetzt: jede Datei bis zu
+  // 5 Versuche, die Liste notfalls aus LANG_FALLBACK_CODES.
+  const LANG_FALLBACK_CODES = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pl', 'pt', 'ru', 'tr'];
+  async function fetchJsonRetry(url, tries){
+    for(let i = 0; i < tries; i++){
+      try{
+        const r = await fetch(url, {cache: 'no-store'});
+        if(r.ok) return await r.json();
+        if(r.status === 404) return null;
+      }catch(e){}
+      await new Promise(res => setTimeout(res, 250 * (i + 1)));
+    }
+    return null;
+  }
   async function loadLanguages(){
     const languages = [];
     const strings = {};
     try{
-      const codesRes = await fetch('/api/languages');
-      const codesJson = await codesRes.json();
-      const codes = (codesJson && codesJson.codes) || [];
-      const entries = await Promise.all(codes.map(code =>
-        fetch('/lang/' + code + '.json').then(r => r.json()).catch(() => null)
-      ));
+      const codesJson = await fetchJsonRetry('/api/languages', 5);
+      const codes = (codesJson && Array.isArray(codesJson.codes) && codesJson.codes.length)
+        ? codesJson.codes : LANG_FALLBACK_CODES;
+      const entries = await Promise.all(codes.map(code => fetchJsonRetry('/lang/' + code + '.json', 5)));
       for(const entry of entries){
         if(!entry || !entry.code || !entry.strings) continue;
         languages.push({ code: entry.code, label: entry.label || entry.code,
@@ -4661,6 +4677,8 @@ html.perf .ctr-out{animation:none;}
       e.stopPropagation();
       document.querySelectorAll('.cdrop.open').forEach(d => { if(d !== wrap) d.classList.remove('open'); });
       wrap.classList.toggle('open');
+      const sel = listEl.querySelector('.cdrop-item.sel');
+      if(wrap.classList.contains('open') && sel) sel.scrollIntoView({block: 'nearest'});
     });
   })();
 
@@ -13812,7 +13830,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.8.0";
+const CURRENT_VERSION = "2.8.1-dev1";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
