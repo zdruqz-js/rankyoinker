@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.8.1"
+APP_VERSION = "2.8.2-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -1075,6 +1075,35 @@ def _scrub(text):
     return _USER_PATH_RE.sub(r"\1<user>", str(text))[:300]
 
 
+# 2.8.2: Netz-Aussetzer zu einem fernen Server (Riot glz/pd, rankyoinker.de, Google) - Zeitueberschreitung,
+# TLS-Handshake haengt, Verbindung abgelehnt/Host nicht erreichbar, Verbindung mitten im TLS gekappt. Sagen
+# nichts ueber einen Fehler in RankYoinker (Telemetrie 2.8.1: "api /api/lobby", "auto-update", "chattr" und
+# 1466 Mal "game-overlay" bei zwei Installationen, deren Leitung zu Riot gestoert war). Zertifikatsfehler
+# (CERTIFICATE_VERIFY_FAILED) zaehlen bewusst NICHT dazu - die zeigten 2.6.6 einen echten Fehler.
+_NET_WINERR = frozenset((10050, 10051, 10060, 10061, 10064, 10065))
+
+
+def _net_hiccup(err):
+    reason = getattr(err, "reason", None) if isinstance(err, urllib.error.URLError) else None
+    if isinstance(err, urllib.error.HTTPError):
+        return False
+    for x in (err, reason):
+        if isinstance(x, (socket.timeout, TimeoutError, ConnectionRefusedError, ssl.SSLEOFError)):
+            return True
+        if isinstance(x, ssl.SSLCertVerificationError):
+            return False
+        if isinstance(x, OSError) and getattr(x, "winerror", None) in _NET_WINERR:
+            return True
+        if isinstance(x, (OSError, ssl.SSLError)):
+            low = str(x).lower()
+            if ("timed out" in low or "eof occurred in violation of protocol" in low) and "certificate" not in low:
+                return True
+    if isinstance(err, urllib.error.URLError) and isinstance(reason, str):
+        low = reason.lower()
+        return "timed out" in low or "eof occurred" in low
+    return False
+
+
 def _telemetry_noise(source, err):
     """Erwartbare Netz-Aussetzer, die nichts über einen Fehler in RankYoinker
     aussagen und das Dashboard nur zumüllen (Stand 2026-10-11 die Mehrheit
@@ -1093,6 +1122,8 @@ def _telemetry_noise(source, err):
         if isinstance(x, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, socket.gaierror)):
             return True
     if str(source).startswith("api ") and isinstance(reason, ConnectionRefusedError):
+        return True
+    if _net_hiccup(err):
         return True
     if source == "heartbeat":
         if isinstance(err, urllib.error.HTTPError):
@@ -1407,7 +1438,18 @@ def check_pending_update():
             record_feature("update_uac_fallback")
         elif target == APP_VERSION:
             record_feature("update_silent")
-        if via != "task":
+        if via == "uac":
+            # Warteskript bis 2.8.1 schrieb keinen Grund - jetzt selbst nachsehen (Stand nach dem Update)
+            try:
+                ready = _update_task_ready()
+            except Exception:
+                ready = None
+            why = _update_task_why.get("why") or ""
+            if why and "uac:" + why in UPDATE_TASK_EXPECTED:
+                via = "uac:" + why
+            else:
+                via = "uac (jetzt: %s)" % ("Aufgabe da" if ready else (why or "?"))
+        if via != "task" and via not in UPDATE_TASK_EXPECTED:
             report_error("update-task", "Update-Aufgabe nicht genutzt: %s (Ziel %s)" % (via, target))
     if info.get("auto") and target:
         # 2.7.7: Auto-Update bei grossem Rueckstand - Overlay zeigt einmal "automatisch aktualisiert"
@@ -1434,26 +1476,55 @@ def _update_task_ready():
     """Gibt es die Windows-Aufgabe "RankYoinker Updater" (seit 2.7.3-dev1, siehe setup/update_task.ps1)?
     Dann installiert sie das Update als SYSTEM - ohne UAC-Abfrage. Sie sucht den Installer unter
     <Profil>/AppData/Local/RankYoinker - bei umgeleitetem LOCALAPPDATA fände sie ihn nicht."""
+    # 2.8.2: Grund in _update_task_why (landet als "uac:<grund>" in der Telemetrie - bis 2.8.1 stand dort
+    # nur "uac", vier Installationen fielen bei jedem Update ohne erkennbaren Grund auf UAC zurueck)
+    _update_task_why["why"] = ""
     if os.name != "nt":
+        _update_task_why["why"] = "nont"
         return False
     try:
         prof = os.environ.get("USERPROFILE", "")
         want = os.path.normcase(os.path.join(prof, "AppData", "Local", "RankYoinker"))
         if not prof or os.path.normcase(os.path.abspath(DATA_DIR)) != want:
             _ulog("Update-Aufgabe nicht nutzbar: Datenordner %s liegt nicht im Profil." % DATA_DIR)
+            _update_task_why["why"] = "datadir"
+            return False
+        if not _under_program_files(BASE):
+            # so gewollt: der Installer richtet die Aufgabe ausserhalb von Program Files nicht ein
+            _ulog("Update-Aufgabe nicht nutzbar: Programmordner liegt nicht unter Program Files.")
+            _update_task_why["why"] = "notpf"
             return False
         if not os.path.exists(os.path.join(BASE, "setup", "update_task.ps1")):
+            _update_task_why["why"] = "noscript"
             return False
         r = _sp_run(["schtasks", "/Query", "/TN", UPDATE_TASK_NAME], capture_output=True, timeout=10,
                     creationflags=CREATE_NO_WINDOW)
+        if r.returncode != 0:
+            _update_task_why["why"] = "notask"
         return r.returncode == 0
     except Exception as e:
         _ulog("Update-Aufgabe nicht pruefbar: %s: %s" % (type(e).__name__, e))
+        _update_task_why["why"] = "query"
         return False
 
 
+_update_task_why = {"why": ""}
+# Gruende, aus denen die Aufgabe absichtlich fehlt - Rueckfall auf UAC ist dann kein Fehler
+UPDATE_TASK_EXPECTED = frozenset(("uac:notpf", "uac:datadir", "uac:nont"))
+
+
+def _under_program_files(path):
+    """Wie install_all.py: nur unter Program Files richtet der Installer die Aufgabe ein."""
+    p = os.path.normcase(os.path.abspath(path)).rstrip("\\") + "\\"
+    for var in ("ProgramW6432", "ProgramFiles"):
+        base = os.environ.get(var, "")
+        if base and p.startswith(os.path.normcase(os.path.abspath(base)).rstrip("\\") + "\\"):
+            return True
+    return False
+
+
 def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, script, appdir, sha256="",
-                       use_task=False, task_name=UPDATE_TASK_NAME, state_path="", via_path=""):
+                       use_task=False, task_name=UPDATE_TASK_NAME, state_path="", via_path="", uac_why=""):
     """PowerShell-Warteskript fuer das Selbst-Update (siehe _trigger_self_update).
 
     Seit 2.7.3-dev1 zuerst ueber die Windows-Aufgabe (SYSTEM, keine UAC-Abfrage): Aufgabe starten,
@@ -1495,7 +1566,7 @@ def _update_waiter_ps1(pid, installer, target, log_path, setup_log, pythonw, scr
         "  L 'Hash direkt vor dem Start erneut geprueft - passt.'",
         "}",
         # --- 2.7.3-dev1: erst die Windows-Aufgabe (ohne UAC) ---
-        "$via = 'uac'",
+        "$via = %s" % q("uac:" + uac_why if (uac_why and not use_task) else "uac"),
         "if (%s) {" % ("$true" if use_task else "$false"),
         "  $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()",
         "  L 'Starte die Update-Aufgabe (ohne UAC-Abfrage)...'",
@@ -1767,7 +1838,7 @@ def _trigger_self_update():
     waiter_script = _update_waiter_ps1(my_pid, tmp_path, version, log_path, setup_log,
                                        pythonw_path, script_path, BASE, sha256=actual,
                                        use_task=use_task, state_path=os.path.join(BASE, "setup", "update-state.json"),
-                                       via_path=UPDATE_VIA_PATH)
+                                       via_path=UPDATE_VIA_PATH, uac_why=_update_task_why.get("why") or "")
 
     try:
         # utf-8-sig: Windows PowerShell 5.1 liest .ps1 ohne BOM als ANSI -
@@ -2279,6 +2350,14 @@ PD_MIN_INTERVAL = 0.3          # Grundabstand: hoechstens ~3 Anfragen pro Sekund
 PD_MAX_INTERVAL = 1.5
 PD_RATE_PAUSE = 12.0           # Pause nach einem normalen Riot-429
 PD_BLOCK_PAUSES = (20.0, 45.0, 90.0)   # nach der 1./2./3. Cloudflare-Sperre in Folge
+# kr (2.8.2): Telemetrie 2.8.1 - nach fast jeder ersten Sperre scheiterte auch die Testanfrage nach 20 s
+# (zweite Sperre, dann 45 s); die Sperre dort haelt offenbar laenger. 20 s + Testanfrage verlaengert sie nur.
+PD_BLOCK_PAUSES_KR = (45.0, 90.0, 120.0)
+
+
+def _pd_block_pause(shard, strikes):
+    seq = PD_BLOCK_PAUSES_KR if shard == "kr" else PD_BLOCK_PAUSES
+    return seq[min(strikes, len(seq)) - 1]
 PD_STRIKE_RESET = 600.0        # so lange ohne Sperre -> wieder bei 20 s anfangen
 PD_PROBE_TIMEOUT = 15.0        # Testanfrage ohne Antwort gilt danach als verloren
 PD_GATE_FILE = os.path.join(DATA_DIR, "pd-gate.json")
@@ -2306,7 +2385,12 @@ _pd_gate_lock = threading.Lock()
 # Stand bei der Sperre (gelernt, in pd-gate.json) und erholt sich langsam wieder.
 PD_MMR_WINDOW = 60.0
 PD_MMR_CAP = 30                 # je Fenster, beide Prozesse zusammen
-PD_MMR_CAP_KR = 20
+# kr 20 -> 15 (2.8.2): Telemetrie 2.8.1 (14.-17.12.) - 18 erste Sperren, alle auf kr, die meisten 4-11 s nach
+# Matchbeginn bei genau 20/20 (Verlaeufe der Gegner + Raenge auf einmal), keine einzige unter 10.
+PD_MMR_CAP_KR = 15
+# Mindestabstand zwischen zwei /mmr/-Anfragen auf kr (2.8.2): die Sperren kamen in einem Schwall von
+# ~2-3 Anfragen/s. Mit Abstand verteilt sich derselbe Schwall auf mehr als 15 s.
+PD_MMR_GAP_KR = 1.0
 PD_MMR_CAP_MIN = 12
 PD_MMR_RESERVE = 5              # bleibt Raengen vorbehalten - Verlaeufe ("Letzte 5", Party) warten frueher
 PD_MMR_RELAX = 1800.0           # so lange ohne Sperre -> Obergrenze wieder um 1 hoch
@@ -2350,6 +2434,23 @@ def _pd_mmr_cap(g, shard):
 
 def _pd_mmr_note(g, times, at):
     g["mmr_ts"] = ",".join("%.2f" % t for t in sorted(times + [at])[-60:])
+
+
+def _pd_mmr_slot(g, times, now, shard):
+    """Naechster Platz fuer eine /mmr/-Anfrage (kr: mit Mindestabstand zur letzten, auch reservierten).
+    Liegt er spaeter als der allgemeine Takt, ruecken andere pd-Anfragen solange vor (g["next"] bleibt)."""
+    base = max(now, g["next"])
+    slot = base
+    if shard == "kr" and times:
+        slot = max(slot, times[-1] + PD_MMR_GAP_KR)
+    if slot <= base:
+        g["next"] = slot + g["interval"]
+    return slot
+
+
+def _pd_mmr_recent(g, now, secs=10.0):
+    """/mmr/-Anfragen der letzten secs Sekunden (fuer die Sperren-Meldung)."""
+    return sum(1 for t in _pd_mmr_times(g, now) if now - secs <= t <= now + 0.5)
 
 
 def _pd_mmr_learn(g, now, shard):
@@ -2493,10 +2594,12 @@ def _pd_acquire(mmr=False, shard="", patient=False):
                         return False
                     budget_wait = max(0.1, min(1.0, times[len(times) - cap] + PD_MMR_WINDOW - now))
                 else:
-                    slot = max(now, g["next"])
-                    g["next"] = slot + g["interval"]
                     if mmr:
+                        slot = _pd_mmr_slot(g, times, now, shard)
                         _pd_mmr_note(g, times, slot)
+                    else:
+                        slot = max(now, g["next"])
+                        g["next"] = slot + g["interval"]
                     if slot <= now:
                         return True             # Platz ist sofort frei
         if budget_wait:
@@ -2585,6 +2688,8 @@ def _pd_vry_blocks_tick():
     msg = "vry.exe: Cloudflare-Sperre auf pd (Status %s) - %ss Pause (%s. in Folge)" % (
         d.get("st", "?"), d.get("p", "?"), d.get("k", "?"))
     mmr_txt = " | mmr %s/%s" % (d.get("mm"), d.get("mc")) if isinstance(d.get("mm"), int) else ""
+    if mmr_txt and isinstance(d.get("m10"), int):
+        mmr_txt += ", 10 s: %d" % d["m10"]
     report_error("riot-ratelimit", msg + _pd_block_context(at, str(d.get("ep") or "")[:12], "vry.exe", kinds,
                                                            "Dienst", sum(_pd_recent_kinds(at).values())) + mmr_txt)
 
@@ -2606,13 +2711,14 @@ def _pd_feedback(status, info, probe=False):
             # nur die erste (bzw. die Testanfrage danach) zaehlt.
             if now >= g["blocked_until"]:
                 strikes = g["strikes"] + 1 if now - g["last_block"] < PD_STRIKE_RESET else 1
-                pause = PD_BLOCK_PAUSES[min(strikes, len(PD_BLOCK_PAUSES)) - 1]
+                pause = _pd_block_pause(shard, strikes)
                 mmr_cap = _pd_mmr_cap(g, shard)
+                mmr_10 = _pd_mmr_recent(g, now)
                 mmr_n = _pd_mmr_learn(g, now, shard)
                 g.update(strikes=strikes, last_block=now, blocked_until=now + pause,
                          need_probe=True, interval=PD_MAX_INTERVAL, reason="cloudflare")
                 blocked_msg = "Cloudflare-Sperre auf pd (Status %s) - %ds Pause (%d. in Folge)" % (status, pause, strikes)
-                mmr_txt = " | mmr %d/%d" % (mmr_n, mmr_cap)
+                mmr_txt = " | mmr %d/%d, 10 s: %d" % (mmr_n, mmr_cap, mmr_10)
         elif status == 429:
             try:
                 wait = float((info or {}).get("retry_after") or 0)
@@ -6508,9 +6614,10 @@ def pregame_match_id(force=False):
     return _pregame_mid["id"]
 
 
-_pregame_cache = {"ts": 0.0, "data": None, "gen": 0}
+_pregame_cache = {"ts": 0.0, "data": None, "gen": 0, "netUntil": 0.0, "netErr": ""}
 _pregame_lock = threading.Lock()
 PREGAME_TTL = 0.7   # Sekunden: die Seite darf oefter fragen als wir Riot fragen
+PREGAME_NET_BACKOFF = 4.0   # nach einem Netzfehler so lange nicht erneut (2.8.2)
 
 
 def pregame_state():
@@ -6546,8 +6653,19 @@ def _pregame_state_locked(locked=False):
     now = time.time()
     if _pregame_cache["data"] and now - _pregame_cache["ts"] < PREGAME_TTL:
         return _pregame_cache["data"]
+    if now < _pregame_cache["netUntil"]:
+        return {"ok": False, "error": _pregame_cache["netErr"], "net": True}
     gen = _pregame_cache["gen"]
-    result = _pregame_fetch()
+    try:
+        result = _pregame_fetch()
+    except (OSError, ValueError) as e:
+        # 2.8.2: Riot (glz) bzw. der lokale Riot Client nicht erreichbar - kurz merken. Bis 2.8.1 fragte das
+        # Spiel-Overlay (alle 0,4-1,2 s) dann jedes Mal neu und meldete jeden Fehlschlag.
+        if not _net_hiccup(e):
+            raise
+        _pregame_cache["netUntil"] = time.time() + PREGAME_NET_BACKOFF
+        _pregame_cache["netErr"] = "Riot-Server gerade nicht erreichbar (%s)." % type(e).__name__
+        return {"ok": False, "error": _pregame_cache["netErr"], "net": True}
     if _pregame_cache["gen"] == gen:
         _pregame_cache["data"] = result
         _pregame_cache["ts"] = time.time()
@@ -8920,17 +9038,31 @@ _live_unclear = {"since": 0.0}
 
 def _live_state():
     """Echter Spielzustand laut Riot: INGAME / PREGAME / MENUS (unklar -> RiotError)."""
-    auth = get_auth()
-    s1, j = riot_get("glz", "/core-game/v1/players/%s" % auth["puuid"])
-    if s1 == 200 and j and j.get("MatchID"):
-        _live_unclear["since"] = 0.0
-        return "INGAME", j["MatchID"]
-    s2, j = riot_get("glz", "/pregame/v1/players/%s" % auth["puuid"])
-    if s2 == 200 and j and j.get("MatchID"):
-        _live_unclear["since"] = 0.0
-        # Der Agentenauswahl-Cache bekommt die frische ID gleich mit
-        _pregame_note(j["MatchID"])
-        return "PREGAME", j["MatchID"]
+    # 2.8.2: Netzfehler (glz lehnt ab, TLS-Handshake haengt, lokaler Riot Client antwortet nicht) zaehlen
+    # wie eine unklare Antwort. Bis 2.8.1 flog die Ausnahme durch: der Rueckfall unten (Presence,
+    # LIVE_UNCLEAR_MAX) griff nie, der Zustand blieb z. B. auf PREGAME stehen - Telemetrie: 88 Minuten lang,
+    # und das Spiel-Overlay fragte die ganze Zeit jede Sekunde die Agentenauswahl ab.
+    def ask(path):
+        try:
+            return riot_get("glz", path % auth["puuid"])
+        except (OSError, ValueError):          # URLError/Timeout/abgelehnt, kaputtes JSON
+            return None, None
+    try:
+        auth = get_auth()
+    except (OSError, ValueError):
+        auth = None
+    s1 = s2 = None
+    if auth:
+        s1, j = ask("/core-game/v1/players/%s")
+        if s1 == 200 and j and j.get("MatchID"):
+            _live_unclear["since"] = 0.0
+            return "INGAME", j["MatchID"]
+        s2, j = ask("/pregame/v1/players/%s")
+        if s2 == 200 and j and j.get("MatchID"):
+            _live_unclear["since"] = 0.0
+            # Der Agentenauswahl-Cache bekommt die frische ID gleich mit
+            _pregame_note(j["MatchID"])
+            return "PREGAME", j["MatchID"]
     # Menue nur bei eindeutiger Antwort (kein Match = 404) oder wenn die eigene
     # Presence es sagt, sonst bleibt der alte Stand (siehe LIVE_UNCLEAR_MAX)
     now = time.time()
@@ -12052,6 +12184,7 @@ def _lol_auto_tick():
 # Item-Sets erscheinen im Shop im Spiel, ganz ohne Overlay.
 
 LOL_SETUP_PAGE_PREFIX = "RankYoinker"
+LOL_ITEMSET_KEEP = 8            # so viele eigene Item-Sets anderer Champions bleiben (2.8.2)
 
 
 def _pos_int(v):
@@ -12129,8 +12262,13 @@ def lol_apply_build(champion_id, raw, manual=True):
         if res is None:
             continue
         results[what] = res
-        if not res.get("ok"):
-            report_error("lol-build", "%s: HTTP %s %s" % (what, res.get("status"), res.get("error") or ""))
+        if res.get("ok"):
+            continue
+        if what == "runes" and res.get("full"):
+            record_feature("lol_build_no_page")         # alle Runenseiten belegt - Hinweis steht im Overlay
+        else:
+            report_error("lol-build", "%s: HTTP %s %s%s" % (what, res.get("status"), res.get("error") or "",
+                                                            (" | " + res["detail"]) if res.get("detail") else ""))
     if not results:
         return {"ok": False, "error": "Nichts zum Übernehmen."}
     if manual:
@@ -12161,12 +12299,39 @@ def _lol_apply_runes(champ_name, runes):
     if page_id is None:
         st, created = lcu_post("/lol-perks/v1/pages", page)
         if st not in (200, 201, 204):
-            return {"ok": False, "status": st, "code": "no_rune_page",
-                    "error": "Keine freie Runenseite - im Client eine löschen oder eine Seite „RankYoinker“ nennen."}
+            # 2.8.2: Alle Seiten belegt ist ein normaler Zustand beim Spieler (Telemetrie 2.8.1: 55 Meldungen, das
+            # Auto-Build versuchte es je Spiel dreimal) - nur melden, was NICHT danach aussieht, mit Riots Text.
+            full, why = _lol_rune_pages_full(pages, own is not None, created)
+            res = {"ok": False, "status": st, "code": "no_rune_page", "full": full,
+                   "error": "Keine freie Runenseite - im Client eine löschen oder eine Seite „RankYoinker“ nennen."}
+            if not full:
+                res["detail"] = why
+            return res
         page_id = (created or {}).get("id") if isinstance(created, dict) else None
     if page_id is not None:
         lcu_put("/lol-perks/v1/currentpage", page_id)
     return {"ok": True, "status": st, "pageId": page_id}
+
+
+def _lol_rune_pages_full(pages, had_own, answer):
+    """(voll?, Riots Meldung) nach einem abgelehnten POST /lol-perks/v1/pages."""
+    msg = ""
+    if isinstance(answer, dict):
+        msg = str(answer.get("message") or answer.get("errorCode") or "")[:120]
+    low = msg.lower()
+    if "max" in low or "limit" in low or "no more" in low:
+        return True, msg
+    if had_own:
+        return False, msg                    # eigene Seite war da (und wurde geloescht) - Platz waere frei
+    try:
+        st, inv = lcu_get("/lol-perks/v1/inventory")
+    except LcuError:
+        return False, msg
+    owned = inv.get("ownedPageCount") if (st == 200 and isinstance(inv, dict)) else None
+    custom = sum(1 for p in pages if isinstance(p, dict) and p.get("isEditable") and p.get("isDeletable", True))
+    if isinstance(owned, int) and owned > 0:
+        return custom >= owned, "%s (Seiten %d/%d)" % (msg, custom, owned)
+    return False, "%s (Seiten %d, Inventar ?)" % (msg, custom)
 
 
 def _lol_apply_spells(spells):
@@ -12183,7 +12348,13 @@ def _lol_apply_itemset(champ_id, champ_name, blocks):
     if st != 200 or not isinstance(data, dict):
         return {"ok": False, "status": st, "code": "itemsets_unreadable", "error": "Item-Sets nicht lesbar."}
     uid = "rankyoinker-%d" % champ_id
-    sets = [s for s in (data.get("itemSets") or []) if s.get("uid") != uid]
+    sets = [s for s in (data.get("itemSets") or []) if isinstance(s, dict) and s.get("uid") != uid]
+    # 2.8.2: je Champion kam ein eigenes Set dazu und blieb fuer immer - mit vielen Champions (oder vielen
+    # Sets aus anderen Tools) lehnte der Client das Zurueckschreiben irgendwann mit 413 ab (Telemetrie 2.8.1).
+    # Von den eigenen Sets anderer Champions bleiben nur die letzten LOL_ITEMSET_KEEP; Sets des Spielers bleiben.
+    own = [s for s in sets if str(s.get("uid") or "").startswith("rankyoinker-")]
+    drop = own[:-LOL_ITEMSET_KEEP] if len(own) > LOL_ITEMSET_KEEP else []
+    sets = [s for s in sets if not any(s is d for d in drop)]
     sets.append({
         "uid": uid, "title": ("RankYoinker: %s" % champ_name)[:40], "type": "custom",
         "map": "any", "mode": "any", "sortrank": 0, "startedFrom": "blank",
@@ -12193,8 +12364,18 @@ def _lol_apply_itemset(champ_id, champ_name, blocks):
     })
     data["itemSets"] = sets
     st, _ = lcu_put(path, data)
-    return {"ok": st in (200, 201, 204), "status": st, "code": None if st in (200, 201, 204) else "rejected",
-            "error": None if st in (200, 201, 204) else "Riot lehnte ab (Status %s)." % st}
+    if st == 413:
+        # zu gross: nur noch das eigene Set dieses Champions, alle anderen eigenen raus
+        data["itemSets"] = [s for s in sets if not str(s.get("uid") or "").startswith("rankyoinker-") or s.get("uid") == uid]
+        st, _ = lcu_put(path, data)
+    ok = st in (200, 201, 204)
+    res = {"ok": ok, "status": st, "code": None if ok else "rejected",
+           "error": None if ok else "Riot lehnte ab (Status %s)." % st}
+    if st == 413:
+        mine = sum(1 for s in data["itemSets"] if str(s.get("uid") or "").startswith("rankyoinker-"))
+        res["detail"] = "%d Sets (davon %d eigene), %d KB" % (len(data["itemSets"]), mine,
+                                                              len(json.dumps(data)) // 1024)
+    return res
 
 
 # ---- Auto-Builds (wie Blitz/Porofessor): beim Locken automatisch übernehmen ----
@@ -12410,7 +12591,10 @@ def _lol_autobuild_tick():
     b = data["builds"][0]
     name = _lol_champion_catalog()["byId"].get(champ) or str(champ)
     res = lol_apply_build(champ, _lol_build_to_setup(name, b), manual=False)
-    if res.get("ok"):
+    # Alle Runenseiten belegt aendert sich durch Wiederholen nicht (2.8.2: vorher drei Versuche je Spiel)
+    settled = all(r.get("ok") or (r.get("code") == "no_rune_page" and r.get("full"))
+                  for r in (res.get("results") or {}).values()) and bool(res.get("results"))
+    if res.get("ok") or settled:
         _lol_autobuild.update(applied=key, failKey=None, failN=0)
     else:
         # bis 2.5.7 galt der Build auch nach einem Fehlschlag als uebernommen - nie erneut versucht

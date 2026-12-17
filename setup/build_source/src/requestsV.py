@@ -44,6 +44,12 @@ PD_MIN_INTERVAL = 0.3          # beide Prozesse zusammen hoechstens ~3 Anfragen 
 PD_MAX_INTERVAL = 1.5
 PD_RATE_PAUSE = 12.0           # nach einem normalen 429 von Riot
 PD_BLOCK_PAUSES = (20.0, 45.0, 90.0)   # nach der 1./2./3. Cloudflare-Sperre in Folge
+PD_BLOCK_PAUSES_KR = (45.0, 90.0, 120.0)   # kr seit 2.8.2 (gleich wie im Dienst, Begruendung dort)
+
+
+def _pd_block_pause(shard, strikes):
+    seq = PD_BLOCK_PAUSES_KR if shard == "kr" else PD_BLOCK_PAUSES
+    return seq[min(strikes, len(seq)) - 1]
 PD_STRIKE_RESET = 600.0
 PD_PROBE_TIMEOUT = 15.0
 PD_GATE_FILE = os.path.join(data_dir(), "pd-gate.json")
@@ -67,7 +73,8 @@ _pd_lock = threading.Lock()
 # Obergrenze (gelernt, in pd-gate.json) und erholt sich langsam wieder.
 PD_MMR_WINDOW = 60.0
 PD_MMR_CAP = 30
-PD_MMR_CAP_KR = 20
+PD_MMR_CAP_KR = 15                # seit 2.8.2 (vorher 20), gleich wie im Dienst
+PD_MMR_GAP_KR = 1.0               # kr: Mindestabstand zwischen zwei /mmr/-Anfragen (2.8.2)
 PD_MMR_CAP_MIN = 12
 PD_MMR_RELAX = 1800.0
 _PD_SHARD_RE = re.compile(r"//pd\.([a-z0-9]+)\.")
@@ -107,6 +114,21 @@ def _pd_mmr_cap(g, shard):
 
 def _pd_mmr_note(g, times, at):
     g["mmr_ts"] = ",".join("%.2f" % t for t in sorted(times + [at])[-60:])
+
+
+def _pd_mmr_slot(g, times, now, shard):
+    """Gleich wie im Dienst: kr mit Mindestabstand, andere pd-Anfragen ruecken solange vor."""
+    base = max(now, g["next"])
+    slot = base
+    if shard == "kr" and times:
+        slot = max(slot, times[-1] + PD_MMR_GAP_KR)
+    if slot <= base:
+        g["next"] = slot + g["interval"]
+    return slot
+
+
+def _pd_mmr_recent(g, now, secs=10.0):
+    return sum(1 for t in _pd_mmr_times(g, now) if now - secs <= t <= now + 0.5)
 
 
 def _pd_mmr_learn(g, now, shard):
@@ -240,10 +262,12 @@ def pd_wait(url=""):
                         sleep_for = max(0.1, min(1.0, times[len(times) - cap] + PD_MMR_WINDOW - now))
                         budget_waiting = True
                     else:
-                        slot = max(now, g["next"])
-                        g["next"] = slot + g["interval"]
                         if mmr:
+                            slot = _pd_mmr_slot(g, times, now, shard)
                             _pd_mmr_note(g, times, slot)
+                        else:
+                            slot = max(now, g["next"])
+                            g["next"] = slot + g["interval"]
                         if slot <= now:
                             return True         # Platz ist sofort frei
                         sleep_for = max(0.0, slot - now)
@@ -294,8 +318,9 @@ def pd_feedback(response, ticket, log):
             # Mehrere gleichzeitig laufende Anfragen melden dieselbe Sperre - nur die erste zaehlt.
             if now >= g["blocked_until"]:
                 strikes = g["strikes"] + 1 if now - g["last_block"] < PD_STRIKE_RESET else 1
-                pause = PD_BLOCK_PAUSES[min(strikes, len(PD_BLOCK_PAUSES)) - 1]
+                pause = _pd_block_pause(shard, strikes)
                 mmr_cap = _pd_mmr_cap(g, shard)
+                mmr_10 = _pd_mmr_recent(g, now)
                 mmr_n = _pd_mmr_learn(g, now, shard)
                 g.update(strikes=strikes, last_block=now, blocked_until=now + pause,
                          need_probe=True, interval=PD_MAX_INTERVAL, reason="cloudflare")
@@ -303,7 +328,8 @@ def pd_feedback(response, ticket, log):
                 kinds = collections.Counter(k for _, k in _pd_recent)
                 g["vry_blk_at"] = now
                 g["vry_blk_msg"] = json.dumps({"st": status, "p": int(pause), "k": strikes, "ep": kind,
-                                               "kinds": dict(kinds.most_common(5)), "mm": mmr_n, "mc": mmr_cap})
+                                               "kinds": dict(kinds.most_common(5)), "mm": mmr_n, "mc": mmr_cap,
+                                               "m10": mmr_10})
         elif status == 429:
             try:
                 wait = float(response.headers.get("Retry-After") or 0)
