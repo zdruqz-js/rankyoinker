@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.0-dev13"
+APP_VERSION = "2.9.0-dev14"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -3004,7 +3004,8 @@ def entitlements(force=False):
     """Was der Account besitzt — Grundlage fuer die Skin-Auswahl und "schon gekauft"."""
     puuid = get_auth()["puuid"]
     ts, old = acct_cached(puuid, "ent")
-    if old and not force and time.time() - ts < ENT_TTL:
+    # Fehlt ein Schluessel (neuer Typ wie "flex" in 2.9.0-dev13, Cache von davor), neu holen
+    if old and not force and time.time() - ts < ENT_TTL and all(k in old for k in ITEM_TYPES):
         return old
     out, status, partial = {}, 200, False
     for key, type_id in ITEM_TYPES.items():
@@ -5237,13 +5238,17 @@ def put_cosmetics(body):
     if card:
         payload["Identity"] = dict(payload.get("Identity") or {}, PlayerCardID=card)
     else:
-        expr = [dict(e) for e in (payload.get("ActiveExpressions") or []) if isinstance(e, dict)]
+        expr = [dict(e) for e in (payload.get("ActiveExpressions") or []) if isinstance(e, dict)][:4]
         while len(expr) < 4:                       # leer (z. B. von Riot geleert): Plaetze mit dem Standard-Spray
             expr.append({"TypeID": ITEM_TYPES["sprays"], "AssetID": DEFAULT_SPRAY})
         # Liegt das Teil schon auf einem anderen Platz, tauschen (wie im Spiel) - sonst stuende es doppelt im Rad
-        for i, e in enumerate(expr):
-            if i != slot and str(e.get("AssetID") or "").lower() == asset:
-                expr[i] = expr[slot]
+        # Nur den ersten Treffer, und nie beim Standard-Spray (fuellt leere Plaetze, steht oft mehrfach drin) -
+        # sonst wurde das alte Teil auf alle Standard-Plaetze kopiert (Remote-Test dev13)
+        if asset != DEFAULT_SPRAY:
+            for i, e in enumerate(expr):
+                if i != slot and str(e.get("AssetID") or "").lower() == asset:
+                    expr[i] = expr[slot]
+                    break
         expr[slot] = {"TypeID": typ, "AssetID": asset}
         payload["ActiveExpressions"] = expr
     status, j = riot_put("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"], json.dumps(payload))
