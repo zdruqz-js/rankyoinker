@@ -3280,6 +3280,275 @@ html:is([lang="ja"], [lang="ko"]) :is(.brand-word > span:first-child, .page-head
   .cfx-info{display:none;}
 }
 
+/* ================= Design „Arena“ (2.9.0-dev2) =================
+   Nutzerwunsch 2026-12-18: „revolutioniere die App vom Design her, von Animationen … keine nav sidebar links
+   oder rechts“. Liegt als Ebene über allem davor (gleiche Klassen/IDs, Logik unverändert). Bausteine:
+   Hintergrund-Arena (Gitterboden + Sterne mit Parallaxe, Farbe je Spielphase über html[data-amb]),
+   schwebende Kopfleiste (HUD-Insel), Karten mit 3D-Neigung/Glanz und „Austeil“-Einflug, Match-Kopf mit
+   Parallaxe + Lichtstreifen, Einstellungen mit Navigation OBEN (keine Seitenleiste), Toasts/Modal/Status neu.
+   Skript dazu: Block „arenaFx-js“ am Ende der Seite. Performance-Modus schaltet alles Bewegte ab (Block
+   darunter bleibt gültig), reduzierte Bewegung ebenso. Zurück zum alten Look: diesen Block + arenaFx-js + die Arena-Elemente nach #stars löschen. */
+@property --amb-l{syntax:'<color>'; inherits:true; initial-value:#ff4655;}
+@property --amb-r{syntax:'<color>'; inherits:true; initial-value:#ff4655;}
+:root{
+  --amb-l:var(--accent); --amb-r:var(--accent);
+  --topbar-h:82px;
+  --isl-r:20px;
+  --glass:linear-gradient(180deg, rgba(20,20,25,.88), rgba(10,10,13,.84));
+  --glass-line:rgba(255,255,255,.085);
+  --hud:rgba(255,255,255,.34);
+  transition:--amb-l 1.4s ease, --amb-r 1.4s ease;
+}
+/* Farbe der Spielphase (arenaFx liest den sichtbaren Zustand) */
+html[data-amb="select"]{--amb-l:#f4b850; --amb-r:#f4b850;}
+html[data-amb="live"]{--amb-l:#5aa9ff; --amb-r:#ff4d5e;}
+html[data-amb="win"]{--amb-l:#3ddc84; --amb-r:#3ddc84;}
+html[data-amb="loss"]{--amb-l:#ff6b7a; --amb-r:#ff6b7a;}
+html[data-amb="lol"]{--amb-l:#c8aa6e; --amb-r:#0ac8b9;}
+html[data-amb="idle"]{--amb-l:var(--accent); --amb-r:color-mix(in srgb, var(--accent) 55%, #6b5cff);}
+
+/* ---------- Hintergrund-Arena ---------- */
+.arena{position:fixed; inset:0; z-index:-3; pointer-events:none; overflow:hidden; perspective:520px; perspective-origin:50% 0%;}
+.arena-floor{position:absolute; left:-60%; right:-60%; bottom:-6vh; height:78vh; transform-origin:50% 100%; transform:rotateX(76deg);
+  overflow:hidden; opacity:.34;
+  -webkit-mask-image:linear-gradient(0deg, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%); mask-image:linear-gradient(0deg, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%);}
+.arena-grid{position:absolute; left:0; right:0; top:-72px; bottom:0; will-change:transform;
+  background:linear-gradient(90deg, var(--amb-l) 20%, color-mix(in srgb, var(--amb-l) 50%, var(--amb-r)) 50%, var(--amb-r) 80%);
+  -webkit-mask-image:linear-gradient(rgba(0,0,0,.9) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(0,0,0,.9) 1.5px, transparent 1.5px);
+  -webkit-mask-size:72px 72px; mask-image:linear-gradient(rgba(0,0,0,.9) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(0,0,0,.9) 1.5px, transparent 1.5px); mask-size:72px 72px;
+  animation:arenaRun 5.5s linear infinite;}
+@keyframes arenaRun{to{transform:translateY(72px);}}
+/* weicher Bodenschein (eine Kante, kein Lichtfleck) */
+.arena::after{content:""; position:absolute; left:0; right:0; bottom:0; height:34vh;
+  background:linear-gradient(0deg, color-mix(in srgb, var(--amb-l) 9%, transparent), transparent),
+             linear-gradient(90deg, color-mix(in srgb, var(--amb-l) 5%, transparent), transparent 50%, color-mix(in srgb, var(--amb-r) 5%, transparent));}
+/* oben: feine Abdunklung, damit Sterne und Kopfleiste ruhig wirken */
+.arena::before{content:""; position:absolute; inset:0 0 auto; height:40vh; background:linear-gradient(180deg, rgba(4,4,6,.55), transparent);}
+.stars{will-change:transform; transition:transform 1.2s cubic-bezier(.2,.8,.2,1);}
+.arena-shoot{position:absolute; width:150px; height:1.5px; border-radius:2px; opacity:0;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.9) 70%, #fff); box-shadow:0 0 8px rgba(255,255,255,.55);
+  transform-origin:100% 50%; animation:arenaShoot 1.25s cubic-bezier(.25,.6,.3,1) forwards;}
+@keyframes arenaShoot{0%{opacity:0; transform:rotate(var(--a,24deg)) translateX(-60px) scaleX(.3);} 15%{opacity:1;}
+  100%{opacity:0; transform:rotate(var(--a,24deg)) translateX(var(--d,520px)) scaleX(1);}}
+.grain{opacity:.045;}
+
+/* ---------- Kopfleiste: schwebende HUD-Insel ---------- */
+.topbar{padding:12px 16px 0; border-bottom:0; background:linear-gradient(180deg, var(--bg) 0%, rgba(6,6,8,.7) 45%, transparent);}
+.topbar::before, .topbar::after{display:none;}
+.topbar-inner{position:relative; z-index:0; padding:0 12px 0 14px; grid-template-columns:auto minmax(0,1fr) auto;}
+.chat-chip{white-space:nowrap;}
+@media (max-width:1320px) and (min-width:861px){ .brand-word{display:none;} }
+.topbar-inner::before{content:""; position:absolute; inset:0; z-index:-1; border-radius:var(--isl-r); pointer-events:none;
+  background:var(--glass); border:1px solid var(--glass-line);
+  -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:0 24px 50px -26px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06);}
+/* Lichtlauf an der Unterkante in der Farbe der Spielphase */
+.topbar-inner::after{content:""; position:absolute; left:18px; right:18px; bottom:0; height:1px; z-index:-1; pointer-events:none; border-radius:1px;
+  background:linear-gradient(90deg, transparent, var(--amb-l), color-mix(in srgb, var(--amb-l) 50%, var(--amb-r)), var(--amb-r), transparent) no-repeat;
+  background-size:38% 100%; opacity:.85; animation:islBeam 7s ease-in-out infinite alternate;}
+@keyframes islBeam{from{background-position:-10% 0;} to{background-position:110% 0;}}
+html.splash .topbar-inner::after{opacity:0;}
+.brand-mark{border-radius:11px; transition:transform .5s var(--spring), box-shadow .3s ease;}
+.brand:hover .brand-mark{transform:rotate(-8deg) scale(1.06);}
+.brand-word > span:first-child{font-size:17px;}
+/* Tabs: kein Kasten mehr, die Pille trägt Akzent + wirft einen Strahl auf die Inselkante */
+.tabs{background:rgba(255,255,255,.02); border-color:transparent; box-shadow:none;}
+.tab{font-weight:650;}
+.tab-pill{background:linear-gradient(180deg, rgba(var(--accent-rgb),.2), rgba(var(--accent-rgb),.07));
+  box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.32), inset 0 1px 0 rgba(255,255,255,.12), 0 10px 28px -12px rgba(var(--accent-rgb),.75);
+  transition:left .6s var(--spring-soft), width .38s var(--ease);}
+.tab-pill::after{left:14%; right:14%; width:auto; margin:0; bottom:-13px; height:2px; border-radius:2px;
+  background:linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow:0 0 14px 2px rgba(var(--accent-rgb),.65);}
+.tab.active svg{filter:drop-shadow(0 0 6px rgba(var(--accent-rgb),.8));}
+.game-switch{background:rgba(255,255,255,.025); border-color:var(--glass-line);}
+.icon-btn{background:rgba(255,255,255,.03); border-color:var(--glass-line);}
+.icon-btn:hover{border-color:rgba(var(--accent-rgb),.45); box-shadow:0 0 0 3px rgba(var(--accent-rgb),.1);}
+
+/* ---------- Seitenwechsel mit Richtung ---------- */
+html[data-tdir="r"] .tabpanel.active{animation:panelR .6s var(--ease) both;}
+html[data-tdir="l"] .tabpanel.active{animation:panelL .6s var(--ease) both;}
+@keyframes panelR{from{opacity:0; transform:translateX(54px) scale(.985);}}
+@keyframes panelL{from{opacity:0; transform:translateX(-54px) scale(.985);}}
+#app{transform:translateY(22px) scale(.99); transition:opacity .6s ease, transform .9s var(--ease);}
+#app.show{transform:none;}
+
+/* ---------- Überschriften ---------- */
+.panel-head::before{width:4px; height:22px; border-radius:2px; background:linear-gradient(180deg, var(--accent), transparent);}
+.page-head h1{font-size:40px;}
+.team-banner{gap:14px; margin-bottom:16px;}
+.team-banner h2{font-size:24px;}
+.team-banner .slash{width:12px; height:12px; border-radius:3px; transform:rotate(45deg);}
+.team-banner .line{position:relative; overflow:hidden;}
+.team-banner .line::after{content:""; position:absolute; top:-1px; left:-90px; width:90px; height:3px; border-radius:3px;
+  background:linear-gradient(90deg, transparent, var(--team), transparent); box-shadow:0 0 10px var(--team); animation:lineRun 4.6s var(--ease) infinite;}
+.team-section.enemy .team-banner .line::after{animation-delay:-2.3s;}
+@keyframes lineRun{0%{left:-90px; opacity:0;} 10%{opacity:1;} 70%,100%{left:100%; opacity:0;}}
+.team-banner .cnt{background:rgba(255,255,255,.03); border-color:var(--glass-line);}
+
+/* ---------- Match-Kopf: HUD-Ecken, Lichtstreifen, Parallaxe (translate kommt aus arenaFx) ---------- */
+.match-hero{border-radius:24px; border-color:var(--glass-line); box-shadow:0 40px 90px -46px rgba(0,0,0,.95), 0 0 0 1px rgba(255,255,255,.02);}
+.mh-bg{transition:translate 1.4s cubic-bezier(.2,.8,.2,1);}
+.mh-inner::before{content:""; position:absolute; inset:12px; pointer-events:none; z-index:0; opacity:.75;
+  background:
+    linear-gradient(var(--hud),var(--hud)) left top/18px 1.5px, linear-gradient(var(--hud),var(--hud)) left top/1.5px 18px,
+    linear-gradient(var(--hud),var(--hud)) right top/18px 1.5px, linear-gradient(var(--hud),var(--hud)) right top/1.5px 18px,
+    linear-gradient(var(--hud),var(--hud)) left bottom/18px 1.5px, linear-gradient(var(--hud),var(--hud)) left bottom/1.5px 18px,
+    linear-gradient(var(--hud),var(--hud)) right bottom/18px 1.5px, linear-gradient(var(--hud),var(--hud)) right bottom/1.5px 18px;
+  background-repeat:no-repeat;}
+.mh-shade::after{content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--mh) 22%, transparent) 48%, rgba(255,255,255,.12) 50%, transparent 62%);
+  transform:translateX(-100%);}
+#content.anim .mh-shade::after, .tabpanel.anim .lol-hero .mh-shade::after{animation:heroSweep 1.6s var(--ease) .35s both;}
+@keyframes heroSweep{0%{opacity:1; transform:translateX(-100%);} 100%{opacity:1; transform:translateX(100%);}}
+#content.anim .mh-title, .tabpanel.anim .lol-hero .mh-title{animation:titleIn 1s var(--ease) .12s both;}
+@keyframes titleIn{from{opacity:0; transform:translateX(-18px); clip-path:inset(-20% 100% -20% 0);} 60%{opacity:1;} to{clip-path:inset(-20% -10% -20% 0);}}
+.live-dot{animation:liveRing 1.8s ease-out infinite;}
+@keyframes liveRing{0%{box-shadow:0 0 0 0 rgba(61,220,132,.7), 0 0 12px rgba(61,220,132,.9);} 100%{box-shadow:0 0 0 10px rgba(61,220,132,0), 0 0 12px rgba(61,220,132,.9);}}
+.tcmp{border-color:var(--glass-line); background:rgba(8,8,11,.6);}
+
+/* ---------- Spielerkarten: 3D-Neigung + Glanz (arenaFx setzt --rx/--ry/--gx/--gy und .tilt) ---------- */
+.pcard{border-color:var(--glass-line); border-radius:22px; transform-style:flat;}
+.pcard::after{content:""; position:absolute; inset:0; z-index:9; border-radius:inherit; pointer-events:none; opacity:0;
+  background:
+    radial-gradient(380px circle at var(--gx,50%) var(--gy,0%), rgba(255,255,255,.13), transparent 42%),
+    radial-gradient(600px circle at var(--gx,50%) var(--gy,0%), color-mix(in srgb, var(--team, var(--accent)) 16%, transparent), transparent 55%);
+  transition:opacity .35s ease;}
+html .pcard.tilt.tilt{transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-6px);
+  transition:transform .14s linear, border-color .35s ease, box-shadow .45s ease;}
+.pcard.tilt::after{opacity:1;}
+.pcard.slot-open::after{display:none;}
+/* Einflug: wie ausgeteilte Karten (Verzögerung je Karte setzt das Skript schon) */
+@keyframes cardIn{0%{opacity:0; transform:perspective(1000px) translateY(70px) rotateX(-38deg) rotateZ(-2deg) scale(.9);}
+  55%{opacity:1;} 100%{opacity:1; transform:none;}}
+.rank-tile, .lm-tile{border-color:var(--glass-line); background:rgba(255,255,255,.028);}
+.rank-tile .rr-fill{position:relative; overflow:hidden;}
+.rank-tile .rr-fill::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  transform:translateX(-100%); animation:fillGlint 3.8s ease-in-out infinite;}
+@keyframes fillGlint{0%,62%{transform:translateX(-100%);} 100%{transform:translateX(100%);}}
+.you-badge{animation:popIn .55s var(--spring) .3s both;}
+
+/* ---------- Shop / Skins ---------- */
+.shop-card, .gun-card{border-color:var(--glass-line);}
+html .shop-card.tilt.tilt{transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-6px); transition:transform .14s linear, border-color .3s ease, box-shadow .4s ease;}
+.wallet-chip{background:rgba(255,255,255,.03); border-color:var(--glass-line);}
+
+/* ---------- Beim Scrollen einblenden (arenaFx: .rv unterhalb des Bildschirms, .rv-in beim Sichtbarwerden) ---------- */
+.rv{opacity:0; animation:none !important;}
+.rv-in{animation:rvIn .7s var(--ease) both !important; animation-delay:var(--rvd, 0ms) !important;}
+@keyframes rvIn{from{opacity:0; transform:translateY(46px) scale(.97);}}
+
+/* ---------- Status-Karte (Warten): Radar ---------- */
+.status-card{border-radius:30px; border-color:var(--glass-line); background:linear-gradient(180deg, rgba(22,22,27,.72), rgba(9,9,12,.8));}
+.status-card::after{content:""; position:absolute; left:50%; top:-150px; width:420px; height:420px; margin-left:-210px; border-radius:50%; pointer-events:none; z-index:0;
+  background:
+    conic-gradient(from 0deg, transparent 0 300deg, color-mix(in srgb, var(--sc) 26%, transparent) 352deg, transparent 360deg),
+    repeating-radial-gradient(circle, transparent 0 41px, rgba(255,255,255,.05) 41px 42px);
+  -webkit-mask-image:radial-gradient(closest-side, #000 55%, transparent); mask-image:radial-gradient(closest-side, #000 55%, transparent);
+  animation:radar 4.5s linear infinite; opacity:.9;}
+@keyframes radar{to{transform:rotate(360deg);}}
+.status-card > *{position:relative; z-index:1;}
+.status-pill{border-color:var(--glass-line); background:rgba(255,255,255,.03);}
+
+/* ---------- Einstellungen: Navigation oben statt links (keine Seitenleiste) ---------- */
+@media (min-width:861px){
+  .sidebar{width:min(960px, calc(100vw - 48px)); height:min(700px, calc(100vh - 48px));
+    grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); border-radius:28px;}
+  .sidebar::after{display:none;}
+  .set-rail{flex-direction:row; align-items:center; gap:22px; padding:16px 72px 14px 20px; border-right:0; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01));}
+  .set-brand{padding:0; flex:none;}
+  .set-brand .eyebrow{display:none;}
+  .set-brand h3{font-size:17px; margin:0;}
+  .set-logo{width:36px; height:36px; border-radius:11px;}
+  .set-nav{flex:1; min-width:0; flex-direction:row; gap:2px; padding:2px; overflow-x:auto; scrollbar-width:none;}
+  .set-nav::-webkit-scrollbar{display:none;}
+  .set-nav-btn{flex:none; height:40px; padding:0 13px 0 6px; border-radius:999px; font-size:13px; gap:8px;}
+  .set-nav-btn .sn-ic{width:28px; height:28px; border-radius:50%;}
+  .set-nav-pill{top:2px; height:40px; border-radius:999px;}
+  .set-rail-foot{display:none;}
+  .set-close{top:16px; right:16px;}
+  .set-main{padding:28px clamp(24px, 5vw, 64px) 36px;}
+  .set-main > *{max-width:760px; margin-left:auto; margin-right:auto;}
+}
+.set-group{border-color:var(--glass-line);}
+
+/* ---------- Toasts ---------- */
+.toast{border-color:var(--glass-line); border-radius:16px; padding-left:16px;}
+.toast::after{content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0; background:var(--tc); box-shadow:0 0 12px var(--tc);}
+@keyframes toastIn{0%{opacity:0; transform:translateX(70px) skewX(-6deg) scale(.96);} 60%{opacity:1;} 100%{opacity:1; transform:none;}}
+
+/* ---------- Spieler-Fenster: zoomt aus der angeklickten Stelle (Ursprung setzt arenaFx) ---------- */
+.modal{border-color:var(--glass-line);}
+@keyframes modalIn{from{opacity:0; transform:scale(.55); filter:blur(8px);} 60%{opacity:1; filter:blur(0);}}
+
+/* ---------- Klick-Welle + magnetische Hauptknöpfe ---------- */
+#arenaFx{position:fixed; inset:0; z-index:10001; pointer-events:none; overflow:hidden;}
+.fx-ring{position:absolute; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%;
+  border:1.5px solid rgba(var(--accent-rgb),.85); box-shadow:0 0 18px rgba(var(--accent-rgb),.55), inset 0 0 12px rgba(var(--accent-rgb),.35);
+  animation:fxRing .6s cubic-bezier(.2,.8,.3,1) forwards;}
+@keyframes fxRing{from{opacity:.9; transform:scale(.15);} to{opacity:0; transform:scale(1.6);}}
+.pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share{transition:translate .35s var(--spring), background .2s ease, border-color .2s ease, color .2s ease, box-shadow .3s ease, transform .35s var(--spring), opacity .2s ease, filter .2s ease;}
+
+/* ---------- Start-Animation: Glitch-Logo, Buchstaben, Scan ---------- */
+#rySplash .sp-logo{animation:spLogoGlitch 1.05s cubic-bezier(.2,1.1,.4,1) both;}
+@keyframes spLogoGlitch{
+  0%{opacity:0; transform:scale(.4) rotate(-14deg); filter:blur(14px);}
+  38%{opacity:1; transform:scale(1.08) rotate(2deg); filter:blur(0); clip-path:inset(-120px);}
+  46%{transform:scale(1.04) translateX(-7px); clip-path:inset(12% -120px 58% -120px);}
+  52%{transform:scale(1.03) translateX(6px); clip-path:inset(55% -120px 14% -120px);}
+  58%{transform:scale(1.02) translateX(-3px); clip-path:inset(30% -120px 36% -120px);}
+  64%{transform:none; clip-path:inset(-120px);}
+  100%{transform:none; clip-path:inset(-120px);}}
+#rySplash .sp-word{animation:none;}
+#rySplash .sp-word .sp-ch{display:inline-block; animation:spCh .7s var(--ease) both; animation-delay:calc(.28s + var(--i) * 38ms);}
+@keyframes spCh{from{opacity:0; transform:translateY(22px) rotateX(-80deg); filter:blur(6px);}}
+#rySplash .sp-scan{position:absolute; left:0; right:0; top:0; height:2px; pointer-events:none;
+  background:linear-gradient(90deg, transparent, rgba(var(--accent-rgb),.9), transparent); box-shadow:0 0 22px 4px rgba(var(--accent-rgb),.45);
+  animation:spScan 1.5s cubic-bezier(.5,0,.3,1) .15s both;}
+@keyframes spScan{from{transform:translateY(0); opacity:0;} 15%{opacity:1;} 85%{opacity:1;} to{transform:translateY(100vh); opacity:0;}}
+#rySplash .sp-grid{position:absolute; inset:0; pointer-events:none; opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size:56px 56px; background-position:center;
+  -webkit-mask-image:radial-gradient(closest-side, #000 20%, transparent); mask-image:radial-gradient(closest-side, #000 20%, transparent);
+  animation:spFade 1.2s ease both;}
+#rySplash .sp-tag{font:500 10px var(--font-mono); letter-spacing:.28em; text-transform:uppercase; color:var(--text-3);}
+
+/* ---------- Flächen: deckend über dem Gitterboden (Linien sollen nur in den Lücken stehen) ---------- */
+.agentpick, .party-card, .lol-card, .rp-card, .pcard, .shop-card, .gun-card, .status-card, .lm-card{
+  background-color:rgba(11,11,14,.86);}
+.pcard{background-image:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015) 40%, rgba(255,255,255,.01));}
+/* Spielerkarten: Name wie die Überschriften, Teamlinie unter dem Bild, eigene Karte mit laufendem Rand */
+.pcard-portrait .pname{font-family:var(--font-hero); font-style:italic; font-weight:900; font-size:18px; letter-spacing:-.03em; padding-right:.1em;}
+html:is([lang="ja"], [lang="ko"]) .pcard-portrait .pname{font-style:normal; font-family:var(--font-display); font-weight:750;}
+.pcard-portrait::after{content:""; position:absolute; left:0; right:0; bottom:0; height:2px; z-index:5; pointer-events:none;
+  background:linear-gradient(90deg, transparent, var(--team, var(--accent)) 30%, var(--team, var(--accent)) 70%, transparent);
+  box-shadow:0 0 14px var(--team, var(--accent)); opacity:.55;}
+.pcard:hover .pcard-portrait::after{opacity:1;}
+@property --ry-ang{syntax:'<angle>'; inherits:false; initial-value:0deg;}
+.pcard.me{border:1px solid transparent;
+  background:linear-gradient(180deg, #16161b, #0d0d10) padding-box,
+    conic-gradient(from var(--ry-ang), rgba(255,255,255,.08) 0deg, rgba(255,255,255,.75) 50deg, rgba(var(--accent-rgb),.6) 95deg, rgba(255,255,255,.08) 150deg, rgba(255,255,255,.08) 360deg) border-box;
+  animation:meSpin 5s linear infinite;}
+#content.anim .pcard.me, .tabpanel.anim .pcard.me{animation:cardIn .8s var(--ease) both, meSpin 5s linear infinite;}
+@keyframes meSpin{to{--ry-ang:360deg;}}
+.stat-strip .v{font-family:var(--font-hero); font-style:italic; font-weight:900; letter-spacing:-.03em; padding-right:.06em;}
+.mh-inner::before{inset:10px; background-size:14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px;}
+
+/* ---------- Handy / Tablet ---------- */
+@media (max-width:860px){
+  :root{--topbar-h:68px;}
+  .topbar{padding:8px 10px 0;}
+  .topbar-inner{padding:0 8px 0 10px; grid-template-columns:auto minmax(0,1fr);}
+  .tab-pill::after{bottom:-4px;}
+  .tb-nav .tabs{border-color:var(--glass-line); box-shadow:0 18px 40px -16px rgba(0,0,0,.9);}
+  .arena-floor{opacity:.26;}
+}
+@media (hover:none){ .pcard::after{display:none;} }
+@media (prefers-reduced-motion:reduce){ .arena-grid, .topbar-inner::after, .team-banner .line::after, .status-card::after, .rank-tile .rr-fill::after{animation:none !important;} }
+/* Performance-Modus: Arena aus (Bewegung stoppt der Block darunter ohnehin) */
+html.perf .arena, html.perf #arenaFx, html.perf .pcard::after, html.perf .status-card::after, html.perf .mh-inner::before{display:none;}
+:where(html.perf) .topbar-inner::before{background:rgba(12,12,15,.97);}
+
 /* ================= Performance-Modus (2.5.4) =================
    Für PCs ohne Hardwarebeschleunigung oder mit schwacher Grafik (Schalter in den
    Einstellungen, Klasse "perf" auf <html>). Dort zeichnet der Prozessor jedes Bild
@@ -3362,6 +3631,8 @@ html.perf .ctr-out{animation:none;}
 <!-- Start-Animation (2.5.9): Logo groß in der Mitte, fliegt dann an seinen Platz oben links -->
 <div id="rySplash" aria-hidden="true">
   <div class="sp-glow"></div>
+  <div class="sp-grid"></div>
+  <div class="sp-scan"></div>
   <div class="sp-center">
     <div class="sp-logo-wrap"><span class="sp-logo"></span></div>
     <div class="sp-word-wrap"><div class="sp-word">RankYoinker</div></div>
@@ -3375,6 +3646,9 @@ html.perf .ctr-out{animation:none;}
   // Performance-Modus: keine Animation (schwache PCs ohne Grafikbeschleunigung)
   if(html.classList.contains('perf')){ sp.parentNode.removeChild(sp); return; }
   html.classList.add('splash');
+  // 2.9.0-dev2: Schriftzug Buchstabe für Buchstabe
+  var spw = sp.querySelector('.sp-word');
+  if(spw){ var spt = spw.textContent; spw.textContent = ''; spt.split('').forEach(function(c, i){ var s = document.createElement('span'); s.className = 'sp-ch'; s.style.setProperty('--i', i); s.textContent = c; spw.appendChild(s); }); }
   // "Lädt" sofort in der richtigen Sprache (die Sprachdateien kommen erst später)
   var T = {de:'Lädt', en:'Loading', pl:'Ładowanie', fr:'Chargement', es:'Cargando', tr:'Yükleniyor', ko:'로딩 중', pt:'Carregando', ru:'Загрузка', ja:'読み込み中'};
   var l = null;
@@ -3442,6 +3716,9 @@ html.perf .ctr-out{animation:none;}
 <!-- Hintergrund: feines Korn und Sterne wie auf rankyoinker.de -->
 <div class="grain" aria-hidden="true"></div>
 <div class="stars" id="stars" aria-hidden="true"></div>
+<!-- Design „Arena“ (2.9.0-dev2): Gitterboden in der Farbe der Spielphase + Ebene für Klick-Wellen -->
+<div class="arena" aria-hidden="true"><div class="arena-floor"><div class="arena-grid"></div></div></div>
+<div id="arenaFx" aria-hidden="true"></div>
 
 <header class="topbar" id="topbar">
   <div class="topbar-inner">
@@ -13836,7 +14113,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.8.2";
+const CURRENT_VERSION = "2.9.0-dev2";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -14464,6 +14741,202 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   function queue() { if (!queued) { queued = true; requestAnimationFrame(scan); } }
   if ("MutationObserver" in window) new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, characterData: true });
   queue();
+})();
+</script>
+<script id="arenaFx-js">
+// ===========================================================================================
+// Design „Arena“ (2.9.0-dev2): Effekte ohne Eingriff in die App-Logik - liest nur das DOM.
+// Farbe je Spielphase (html[data-amb]), Parallaxe von Sternen/Boden/Match-Kopf, Sternschnuppen,
+// 3D-Neigung der Karten, Klick-Welle, magnetische Hauptknöpfe, Tab-Richtung, Spieler-Fenster aus der
+// Klickstelle, Einblenden beim Scrollen. Im Performance-Modus und bei reduzierter Bewegung aus.
+(function(){
+  "use strict";
+  var H = document.documentElement;
+  var RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
+  var FINE = window.matchMedia ? matchMedia('(hover: hover) and (pointer: fine)') : {matches:true};
+  function calm(){ return H.classList.contains('perf') || RM.matches; }
+  function $(s, r){ return (r || document).querySelector(s); }
+  function vis(el){ return !!(el && el.offsetParent !== null); }
+
+  // ---- Farbe der Spielphase ----
+  function ambient(){
+    var a = 'menu';
+    if(document.body.classList.contains('lol-mode')){
+      a = 'lol';
+      var lr = $('#appLeague.report-on .rp-hero');
+      var lh = $('#lolContent.active .lol-hero');
+      if(lr) a = /\bwin\b/.test(lr.className) ? 'win' : (/\bloss\b/.test(lr.className) ? 'loss' : 'lol');
+      else if(lh && /st-(champselect|readycheck)/.test(lh.className)) a = 'select';
+      else if(lh && /st-live/.test(lh.className)) a = 'live';
+      if($('#lolStatusOverlay.open')) a = 'idle';
+    } else {
+      var app = document.getElementById('app');
+      if(!app || !app.classList.contains('show')) a = 'idle';
+      else if(app.classList.contains('report-on')){
+        var rp = $('#reportView .rp-hero');
+        a = rp && /\bwin\b/.test(rp.className) ? 'win' : (rp && /\bloss\b/.test(rp.className) ? 'loss' : 'menu');
+      } else {
+        var mh = $('#content .match-hero');
+        if(mh && /st-INGAME/.test(mh.className)) a = 'live';
+        else if(mh && /st-PREGAME/.test(mh.className)) a = 'select';
+      }
+    }
+    if(H.getAttribute('data-amb') !== a) H.setAttribute('data-amb', a);
+  }
+  setInterval(ambient, 900);
+  setTimeout(ambient, 50);
+
+  // ---- Parallaxe (Sterne, Boden, Kartenbild im Match-Kopf) ----
+  var px = 0, py = 0, pend = false;
+  function paintPar(){
+    pend = false;
+    if(calm()) return;
+    var st = document.getElementById('stars');
+    if(st) st.style.transform = 'translate3d(' + (px * -14).toFixed(1) + 'px,' + (py * -10).toFixed(1) + 'px,0)';
+    var fl = $('.arena-floor');
+    if(fl) fl.style.translate = (px * -24).toFixed(1) + 'px 0';
+    var bgs = document.querySelectorAll('.match-hero .mh-bg, .rp-hero .rp-bg');
+    for(var i = 0; i < bgs.length; i++) bgs[i].style.translate = (px * -16).toFixed(1) + 'px ' + (py * -9).toFixed(1) + 'px';
+  }
+  document.addEventListener('pointermove', function(e){
+    if(e.pointerType !== 'mouse') return;
+    px = e.clientX / window.innerWidth - .5; py = e.clientY / window.innerHeight - .5;
+    if(!pend){ pend = true; requestAnimationFrame(paintPar); }
+  }, {passive:true});
+
+  // ---- Sternschnuppen ----
+  function shoot(){
+    setTimeout(shoot, 7000 + Math.random() * 9000);
+    if(calm() || document.hidden) return;
+    var ar = $('.arena'); if(!ar) return;
+    var s = document.createElement('i');
+    s.className = 'arena-shoot';
+    s.style.left = (5 + Math.random() * 70) + '%';
+    s.style.top = (3 + Math.random() * 32) + '%';
+    s.style.setProperty('--a', (14 + Math.random() * 22).toFixed(0) + 'deg');
+    s.style.setProperty('--d', (380 + Math.random() * 380).toFixed(0) + 'px');
+    s.addEventListener('animationend', function(){ s.remove(); });
+    ar.appendChild(s);
+  }
+  setTimeout(shoot, 4000);
+
+  // ---- 3D-Neigung + Glanz ----
+  var TILT = '.pcard:not(.slot-open), .shop-card';
+  var cur = null;
+  function untilt(el){
+    if(!el) return;
+    el.classList.remove('tilt');
+    el.style.removeProperty('--rx'); el.style.removeProperty('--ry');
+  }
+  document.addEventListener('pointermove', function(e){
+    if(e.pointerType !== 'mouse' || calm() || !FINE.matches){ if(cur){ untilt(cur); cur = null; } return; }
+    var el = e.target && e.target.closest ? e.target.closest(TILT) : null;
+    if(el !== cur){ untilt(cur); cur = el; }
+    if(!el) return;
+    var r = el.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    var k = el.classList.contains('shop-card') ? 6 : 9;
+    el.style.setProperty('--ry', ((x - .5) * k).toFixed(2) + 'deg');
+    el.style.setProperty('--rx', ((.5 - y) * k).toFixed(2) + 'deg');
+    el.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
+    el.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
+    if(!el.classList.contains('tilt')) el.classList.add('tilt');
+  }, {passive:true});
+  document.addEventListener('pointerleave', function(){ untilt(cur); cur = null; });
+  window.addEventListener('blur', function(){ untilt(cur); cur = null; });
+
+  // ---- Klick-Welle ----
+  var layer = document.getElementById('arenaFx');
+  var lastDown = {x: innerWidth / 2, y: innerHeight / 2, t: 0};
+  document.addEventListener('pointerdown', function(e){
+    lastDown = {x: e.clientX, y: e.clientY, t: Date.now()};
+    if(calm() || !layer || e.button !== 0) return;
+    var hit = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], [role="tab"], .pcard, .agent-cell, .shop-card, .gun-card, .dot.go, .lol-toggle') : null;
+    if(!hit || hit.disabled) return;
+    var r = document.createElement('i');
+    r.className = 'fx-ring';
+    r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+    r.addEventListener('animationend', function(){ r.remove(); });
+    layer.appendChild(r);
+  }, {capture:true, passive:true});
+
+  // ---- Magnetische Hauptknöpfe ----
+  var MAG = '.pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share';
+  var magEl = null;
+  document.addEventListener('pointermove', function(e){
+    if(e.pointerType !== 'mouse') return;
+    var el = !calm() && e.target && e.target.closest ? e.target.closest(MAG) : null;
+    if(magEl && magEl !== el){ magEl.style.translate = ''; magEl = null; }
+    if(!el || el.disabled) return;
+    magEl = el;
+    var r = el.getBoundingClientRect();
+    var dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    el.style.translate = (dx * 5).toFixed(1) + 'px ' + (dy * 3).toFixed(1) + 'px';
+  }, {passive:true});
+
+  // ---- Tab-Wechsel mit Richtung ----
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('#tabs .tab, #lolTabs .tab') : null;
+    if(!b) return;
+    var tabs = Array.prototype.slice.call(b.parentNode.querySelectorAll('.tab'));
+    var act = b.parentNode.querySelector('.tab.active');
+    var from = tabs.indexOf(act), to = tabs.indexOf(b);
+    if(from !== to) H.setAttribute('data-tdir', to > from ? 'r' : 'l');
+  }, true);
+
+  // ---- Spieler-Fenster zoomt aus der Klickstelle ----
+  var mw = document.getElementById('modalWrap');
+  if(mw && window.MutationObserver){
+    new MutationObserver(function(){
+      if(!mw.classList.contains('open') || mw.classList.contains('closing')) return;
+      var m = mw.querySelector('.modal');
+      if(!m) return;
+      if(Date.now() - lastDown.t > 1500){ m.style.transformOrigin = ''; return; }
+      var r = m.getBoundingClientRect();
+      m.style.transformOrigin = Math.round(lastDown.x - r.left) + 'px ' + Math.round(lastDown.y - r.top) + 'px';
+    }).observe(mw, {attributes:true, attributeFilter:['class']});
+  }
+
+  // ---- Einblenden beim Scrollen ----
+  var RV = '.team-section, .rp-card, .rp-grid, .shop-card, .gun-card, .lol-card, .lpf-card, .scout, .mskin-card';
+  var io = window.IntersectionObserver ? new IntersectionObserver(function(list){
+    list.forEach(function(en){
+      if(!en.isIntersecting) return;
+      var el = en.target;
+      io.unobserve(el);
+      el.classList.remove('rv');
+      el.classList.add('rv-in');
+      setTimeout(function(){ el.classList.remove('rv-in'); el.style.removeProperty('--rvd'); }, 1400);
+    });
+  }, {rootMargin:'0px 0px -6% 0px'}) : null;
+  var seen = new WeakSet(), batch = 0, batchT = null;
+  function consider(el){
+    if(seen.has(el)) return;
+    seen.add(el);
+    if(calm() || !io) return;
+    var r = el.getBoundingClientRect();
+    if(!r.height || r.top < window.innerHeight * .96) return;    // schon sichtbar oder versteckt: normal einfliegen
+    if(el.parentElement && el.parentElement.closest('.rv')) return; // Eltern blenden schon ein
+    el.style.setProperty('--rvd', Math.min(batch++, 6) * 70 + 'ms');
+    clearTimeout(batchT); batchT = setTimeout(function(){ batch = 0; }, 120);
+    el.classList.add('rv');
+    io.observe(el);
+  }
+  function scan(root){
+    if(!root || root.nodeType !== 1) return;
+    if(root.matches && root.matches(RV)) consider(root);
+    var l = root.querySelectorAll ? root.querySelectorAll(RV) : [];
+    for(var i = 0; i < l.length; i++) consider(l[i]);
+  }
+  if(window.MutationObserver){
+    var mo = new MutationObserver(function(muts){
+      for(var i = 0; i < muts.length; i++){
+        var a = muts[i].addedNodes;
+        for(var j = 0; j < a.length; j++) scan(a[j]);
+      }
+    });
+    ['app', 'appLeague'].forEach(function(id){ var el = document.getElementById(id); if(el) mo.observe(el, {childList:true, subtree:true}); });
+  }
 })();
 </script>
 </body>
