@@ -1075,6 +1075,16 @@
     "skins_cat_sniper": "Fuzis de Precisão",
     "skins_cat_heavy": "Armas Pesadas",
     "skins_cat_melee": "Confronto",
-    "skins_cat_card": "Cartão de jogador"
+    "skins_cat_card": "Cartão de jogador",
+    "cos_card_title": "Escolher cartão de jogador",
+    "cos_spray_title": "Escolher spray",
+    "cos_search": "Buscar …",
+    "cos_none": "Nada encontrado",
+    "cos_loading": "Carregando …",
+    "cos_count": "{n} desbloqueados",
+    "toast_card_setting": "Aplicando cartão …",
+    "toast_spray_setting": "Aplicando spray …",
+    "toast_card_applied": "Cartão aplicado",
+    "toast_spray_applied": "Spray aplicado"
   }
 }

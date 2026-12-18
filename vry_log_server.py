@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.0-dev12"
+APP_VERSION = "2.9.0-dev13"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -2951,6 +2951,7 @@ ITEM_TYPES = {
     "sprays": "d5f120f8-ff8c-4aac-92ea-f2b5acbe9475",
     "cards": "3f296c07-64c3-494c-923b-fe692a4fa1bd",
     "titles": "de7caa6b-adf7-4588-bbd1-143831e786c6",
+    "flex": "03a572de-4234-31ed-d344-ababa488f981",       # Flex-Items (2.9.0-dev13, fuers Spray-Rad)
 }
 # ---- Je Account gemerkt: Besitz, Shop, Loadout, Agenten (2.5.4) ----
 # Skins- und Shop-Reiter luden erst beim Anklicken. Lag gerade eine Riot-Sperre an,
@@ -5203,6 +5204,56 @@ def put_loadout(body):
     if status == 400:
         return {"ok": False, "error": "Riot hat das Loadout abgelehnt — im laufenden Match "
                                       "lassen sich Skins nicht wechseln."}
+    return {"ok": False, "error": "Riot lehnte ab (Status %s)." % status}
+
+
+_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_EXPR_TYPES = (ITEM_TYPES["sprays"], ITEM_TYPES["flex"])
+DEFAULT_SPRAY = "0a6db78c-48b9-a32d-c47a-82be597584c1"     # „VALORANT Spray“ - so stehen leere Plaetze bei Riot
+
+
+def put_cosmetics(body):
+    """Spielerkarte bzw. Sprays/Flex im Rad wechseln (2.9.0-dev13, Nutzerwunsch). Aendert NUR das genannte Feld,
+    alles andere kommt unveraendert aus dem aktuellen Loadout (wie put_loadout). body: {"card": uuid} oder
+    {"slot": 0-3, "asset": uuid, "type": Spray-/Flex-TypeID}. Ob man das Teil besitzt, prueft Riot selbst (400)."""
+    auth = get_auth()
+    if not isinstance(body, dict):
+        return {"ok": False, "error": "Ungueltige Anfrage."}
+    card = str(body.get("card") or "").lower()
+    slot, asset, typ = body.get("slot"), str(body.get("asset") or "").lower(), str(body.get("type") or "").lower()
+    if card:
+        if not _UUID_RE.match(card):
+            return {"ok": False, "error": "Ungueltige Karte."}
+    elif not (isinstance(slot, int) and 0 <= slot <= 3 and _UUID_RE.match(asset) and typ in _EXPR_TYPES):
+        return {"ok": False, "error": "Ungueltiger Platz."}
+    status0, current = riot_get("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"])
+    if status0 != 200 or not isinstance(current, dict) or not current.get("Guns"):
+        return {"ok": False, "error": "Riot antwortet gerade nicht (Status %s) - bitte gleich noch einmal." % status0}
+    payload = {"Guns": current["Guns"]}
+    for k in _LOADOUT_KEEP:
+        if current.get(k) is not None:
+            payload[k] = current[k]
+    payload["Incognito"] = bool(payload.get("Incognito", False))
+    if card:
+        payload["Identity"] = dict(payload.get("Identity") or {}, PlayerCardID=card)
+    else:
+        expr = [dict(e) for e in (payload.get("ActiveExpressions") or []) if isinstance(e, dict)]
+        while len(expr) < 4:                       # leer (z. B. von Riot geleert): Plaetze mit dem Standard-Spray
+            expr.append({"TypeID": ITEM_TYPES["sprays"], "AssetID": DEFAULT_SPRAY})
+        # Liegt das Teil schon auf einem anderen Platz, tauschen (wie im Spiel) - sonst stuende es doppelt im Rad
+        for i, e in enumerate(expr):
+            if i != slot and str(e.get("AssetID") or "").lower() == asset:
+                expr[i] = expr[slot]
+        expr[slot] = {"TypeID": typ, "AssetID": asset}
+        payload["ActiveExpressions"] = expr
+    status, j = riot_put("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"], json.dumps(payload))
+    if status in (200, 204):
+        record_feature("card_applied" if card else "spray_applied")
+        stored = j if isinstance(j, dict) and j.get("Guns") else dict(current, **payload)
+        acct_store(auth["puuid"], "loadout", stored)
+        return {"ok": True, "loadout": dict(stored, ok=True, accountLevel=_own_account_level(auth["puuid"]))}
+    if status == 400:
+        return {"ok": False, "error": "Riot hat die Aenderung abgelehnt (im laufenden Match oder nicht freigeschaltet)."}
     return {"ok": False, "error": "Riot lehnte ab (Status %s)." % status}
 
 
@@ -16576,6 +16627,8 @@ class Handler(BaseHTTPRequestHandler):
             self._safe(lambda: agent_action("lock", body.get("agent")))
         elif path == "/api/loadout/apply":
             self._safe(lambda: put_loadout(body))
+        elif path == "/api/loadout/cosmetic":
+            self._safe(lambda: put_cosmetics(body))
         elif path == "/api/set-lang":
             local = _is_local(self._client_ip())
             self._safe(lambda: set_rpc_lang(body.get("lang"), auto=bool(body.get("auto")), local=local))

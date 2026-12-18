@@ -1076,6 +1076,16 @@
     "skins_cat_sniper": "Präzisionsgewehre",
     "skins_cat_heavy": "Schwere Waffen",
     "skins_cat_melee": "Nahkampf",
-    "skins_cat_card": "Spielerkarte"
+    "skins_cat_card": "Spielerkarte",
+    "cos_card_title": "Spielerkarte wählen",
+    "cos_spray_title": "Spray wählen",
+    "cos_search": "Suchen …",
+    "cos_none": "Nichts gefunden",
+    "cos_loading": "Wird geladen …",
+    "cos_count": "{n} freigeschaltet",
+    "toast_card_setting": "Spielerkarte wird gesetzt …",
+    "toast_spray_setting": "Spray wird gesetzt …",
+    "toast_card_applied": "Spielerkarte übernommen",
+    "toast_spray_applied": "Spray übernommen"
   }
 }

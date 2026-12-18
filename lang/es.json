@@ -1075,6 +1075,16 @@
     "skins_cat_sniper": "Fusiles de francotirador",
     "skins_cat_heavy": "Armas pesadas",
     "skins_cat_melee": "Cuerpo a cuerpo",
-    "skins_cat_card": "Tarjeta de jugador"
+    "skins_cat_card": "Tarjeta de jugador",
+    "cos_card_title": "Elegir tarjeta de jugador",
+    "cos_spray_title": "Elegir grafiti",
+    "cos_search": "Buscar …",
+    "cos_none": "No se encontró nada",
+    "cos_loading": "Cargando …",
+    "cos_count": "{n} desbloqueados",
+    "toast_card_setting": "Poniendo tarjeta …",
+    "toast_spray_setting": "Poniendo grafiti …",
+    "toast_card_applied": "Tarjeta aplicada",
+    "toast_spray_applied": "Grafiti aplicado"
   }
 }

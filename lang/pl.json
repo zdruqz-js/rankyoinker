@@ -1076,6 +1076,16 @@
     "skins_cat_sniper": "Karabiny snajperskie",
     "skins_cat_heavy": "Broń ciężka",
     "skins_cat_melee": "Broń w zwarciu",
-    "skins_cat_card": "Karta gracza"
+    "skins_cat_card": "Karta gracza",
+    "cos_card_title": "Wybierz kartę gracza",
+    "cos_spray_title": "Wybierz graffiti",
+    "cos_search": "Szukaj …",
+    "cos_none": "Nic nie znaleziono",
+    "cos_loading": "Wczytywanie …",
+    "cos_count": "Odblokowano: {n}",
+    "toast_card_setting": "Ustawianie karty gracza …",
+    "toast_spray_setting": "Ustawianie graffiti …",
+    "toast_card_applied": "Karta gracza ustawiona",
+    "toast_spray_applied": "Graffiti ustawione"
   }
 }

@@ -1075,6 +1075,16 @@
     "skins_cat_sniper": "スナイパーライフル",
     "skins_cat_heavy": "ヘヴィー武器",
     "skins_cat_melee": "近接武器",
-    "skins_cat_card": "プレイヤーカード"
+    "skins_cat_card": "プレイヤーカード",
+    "cos_card_title": "プレイヤーカードを選択",
+    "cos_spray_title": "スプレーを選択",
+    "cos_search": "検索 …",
+    "cos_none": "見つかりません",
+    "cos_loading": "読み込み中 …",
+    "cos_count": "{n}個所持",
+    "toast_card_setting": "プレイヤーカードを設定中 …",
+    "toast_spray_setting": "スプレーを設定中 …",
+    "toast_card_applied": "プレイヤーカードを適用しました",
+    "toast_spray_applied": "スプレーを適用しました"
   }
 }

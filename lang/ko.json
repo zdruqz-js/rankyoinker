@@ -1076,6 +1076,16 @@
     "skins_cat_sniper": "저격소총",
     "skins_cat_heavy": "중화기",
     "skins_cat_melee": "근접 무기",
-    "skins_cat_card": "플레이어 카드"
+    "skins_cat_card": "플레이어 카드",
+    "cos_card_title": "플레이어 카드 선택",
+    "cos_spray_title": "스프레이 선택",
+    "cos_search": "검색 …",
+    "cos_none": "결과 없음",
+    "cos_loading": "불러오는 중 …",
+    "cos_count": "{n}개 보유",
+    "toast_card_setting": "플레이어 카드 적용 중 …",
+    "toast_spray_setting": "스프레이 적용 중 …",
+    "toast_card_applied": "플레이어 카드 적용됨",
+    "toast_spray_applied": "스프레이 적용됨"
   }
 }

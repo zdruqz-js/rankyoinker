@@ -1075,6 +1075,16 @@
     "skins_cat_sniper": "Fusils de sniper",
     "skins_cat_heavy": "Armes lourdes",
     "skins_cat_melee": "Mêlée",
-    "skins_cat_card": "Carte de joueur"
+    "skins_cat_card": "Carte de joueur",
+    "cos_card_title": "Choisir une carte de joueur",
+    "cos_spray_title": "Choisir un tag",
+    "cos_search": "Rechercher …",
+    "cos_none": "Aucun résultat",
+    "cos_loading": "Chargement …",
+    "cos_count": "{n} débloqués",
+    "toast_card_setting": "Changement de carte …",
+    "toast_spray_setting": "Changement de tag …",
+    "toast_card_applied": "Carte de joueur appliquée",
+    "toast_spray_applied": "Tag appliqué"
   }
 }

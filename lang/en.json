@@ -1076,6 +1076,16 @@
     "skins_cat_sniper": "Sniper Rifles",
     "skins_cat_heavy": "Heavy Weapons",
     "skins_cat_melee": "Melee",
-    "skins_cat_card": "Player Card"
+    "skins_cat_card": "Player Card",
+    "cos_card_title": "Choose player card",
+    "cos_spray_title": "Choose spray",
+    "cos_search": "Search …",
+    "cos_none": "Nothing found",
+    "cos_loading": "Loading …",
+    "cos_count": "{n} unlocked",
+    "toast_card_setting": "Setting player card …",
+    "toast_spray_setting": "Setting spray …",
+    "toast_card_applied": "Player card applied",
+    "toast_spray_applied": "Spray applied"
   }
 }

@@ -1075,6 +1075,16 @@
     "skins_cat_sniper": "Keskin Nişancı Tüfekleri",
     "skins_cat_heavy": "Ağır Silahlar",
     "skins_cat_melee": "Yakın Dövüş Silahı",
-    "skins_cat_card": "Oyuncu Kartı"
+    "skins_cat_card": "Oyuncu Kartı",
+    "cos_card_title": "Oyuncu kartı seç",
+    "cos_spray_title": "Sprey seç",
+    "cos_search": "Ara …",
+    "cos_none": "Hiçbir şey bulunamadı",
+    "cos_loading": "Yükleniyor …",
+    "cos_count": "{n} açık",
+    "toast_card_setting": "Oyuncu kartı ayarlanıyor …",
+    "toast_spray_setting": "Sprey ayarlanıyor …",
+    "toast_card_applied": "Oyuncu kartı uygulandı",
+    "toast_spray_applied": "Sprey uygulandı"
   }
 }

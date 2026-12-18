@@ -1075,6 +1075,16 @@
     "skins_cat_sniper": "Снайперские винтовки",
     "skins_cat_heavy": "Тяжелое оружие",
     "skins_cat_melee": "Холодное оружие",
-    "skins_cat_card": "Карточка игрока"
+    "skins_cat_card": "Карточка игрока",
+    "cos_card_title": "Выбрать карточку игрока",
+    "cos_spray_title": "Выбрать граффити",
+    "cos_search": "Поиск …",
+    "cos_none": "Ничего не найдено",
+    "cos_loading": "Загрузка …",
+    "cos_count": "Открыто: {n}",
+    "toast_card_setting": "Ставим карточку …",
+    "toast_spray_setting": "Ставим граффити …",
+    "toast_card_applied": "Карточка установлена",
+    "toast_spray_applied": "Граффити установлено"
   }
 }
