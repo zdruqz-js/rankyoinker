@@ -9,6 +9,8 @@
      und Blur kurz an. Das Tag trägt eine id, weil demo-dev-src/build.sh den Demo-Mock vor das
      erste Skript-Tag ohne Attribute setzt - der Mock gehört vor das App-Skript, nicht hierher. -->
 <script id="perfBoot">try{if(localStorage.getItem('ry_perf')==='1')document.documentElement.classList.add('perf');}catch(e){}
+/* Design (2.9.0-dev4): "classic" = Look vor 2.9.0, Arena-Stylesheet wird dann abgeschaltet (designBoot) */
+try{if(localStorage.getItem('ry_design')==='classic')document.documentElement.setAttribute('data-design','classic');}catch(e){}
 /* Akzentfarbe (2.8.0): Standard #ff4655 = Stylesheet, sonst alle --accent*-Werte aus einer Farbe */
 window.RY_ACCENT_DEFAULT='#ff4655';
 window.ryAccent=function(h){var st=document.documentElement.style,K=['--accent','--brand','--accent-rgb','--accent-2','--accent-hi','--accent-btn','--grad-accent','--accent-ink'];
@@ -447,6 +449,15 @@ button.set-row:focus-visible, a.set-row:focus-visible{outline:2px solid var(--ac
 .look-prev.lite .lp-card{background:#1d1d21; border:1px solid rgba(255,255,255,.08);}
 .look-prev.lite .lp-card b{background:var(--accent);}
 .look-prev.lite .lp-card em{background:rgba(255,255,255,.14);}
+/* Design-Wahl (2.9.0-dev4): Vorschau „Arena“ = Gitterboden in Akzentfarbe */
+.look-prev.lp-arena{background:linear-gradient(180deg, #08080b 0%, #0c0c10 100%);}
+.look-prev.lp-arena::before{content:""; position:absolute; left:-40%; right:-40%; bottom:-30%; height:80%; transform:perspective(140px) rotateX(58deg);
+  background-image:linear-gradient(rgba(var(--accent-rgb),.6) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--accent-rgb),.6) 1px, transparent 1px);
+  background-size:18px 18px; -webkit-mask-image:linear-gradient(0deg, #000, transparent 85%); mask-image:linear-gradient(0deg, #000, transparent 85%);}
+.look-prev.lp-arena .lp-card{z-index:1; background:rgba(14,14,18,.92); border:1px solid rgba(255,255,255,.12); border-radius:12px; transform:perspective(300px) rotateY(-8deg);}
+.look-prev.lp-arena .lp-card b{background:var(--grad-accent);}
+.look-prev.lp-arena .lp-card em{background:rgba(255,255,255,.2);}
+html[data-design="classic"] .arena, html[data-design="classic"] #arenaFx{display:none;}
 @keyframes lpFloat{0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);}}
 @keyframes lpTwinkle{0%,100%{opacity:.25; transform:scale(.7);} 50%{opacity:1; transform:scale(1.2);}}
 
@@ -3280,6 +3291,9 @@ html:is([lang="ja"], [lang="ko"]) :is(.brand-word > span:first-child, .page-head
   .cfx-info{display:none;}
 }
 
+</style>
+<!-- Design „Arena“ als eigenes Stylesheet: Einstellungen → Darstellung → Design schaltet es per media="not all" ab (2.9.0-dev4) -->
+<style id="arenaStyle">
 /* ================= Design „Arena“ (2.9.0-dev2) =================
    Nutzerwunsch 2026-12-18: „revolutioniere die App vom Design her, von Animationen … keine nav sidebar links
    oder rechts“. Liegt als Ebene über allem davor (gleiche Klassen/IDs, Logik unverändert). Bausteine:
@@ -3511,6 +3525,26 @@ html:is([lang="ja"], [lang="ko"]) .pcard-portrait .pname{font-style:normal; font
 html.perf .arena, html.perf #arenaFx, html.perf .pcard::after, html.perf .mh-inner::before{display:none;}
 :where(html.perf) .topbar-inner::before{background:rgba(12,12,15,.97);}
 
+</style>
+<script id="designBoot">
+(function(){
+  var H = document.documentElement, st = document.getElementById('arenaStyle');
+  function apply(d){
+    if(d === 'classic') H.setAttribute('data-design', 'classic'); else H.removeAttribute('data-design');
+    if(st) st.media = d === 'classic' ? 'not all' : 'all';
+  }
+  window.ryDesignNow = function(){ return H.getAttribute('data-design') === 'classic' ? 'classic' : 'arena'; };
+  window.ryDesign = function(d){
+    d = d === 'classic' ? 'classic' : 'arena';
+    apply(d);
+    try{ if(d === 'classic') localStorage.setItem('ry_design', 'classic'); else localStorage.removeItem('ry_design'); }catch(e){}
+    try{ window.dispatchEvent(new CustomEvent('ry-design', {detail: d})); }catch(e){}
+    return d;
+  };
+  apply(window.ryDesignNow());
+})();
+</script>
+<style>
 /* ================= Performance-Modus (2.5.4) =================
    Für PCs ohne Hardwarebeschleunigung oder mit schwacher Grafik (Schalter in den
    Einstellungen, Klasse "perf" auf <html>). Dort zeichnet der Prozessor jedes Bild
@@ -3608,7 +3642,7 @@ html.perf .ctr-out{animation:none;}
   html.classList.add('splash');
   // 2.9.0-dev2: Schriftzug Buchstabe für Buchstabe
   var spw = sp.querySelector('.sp-word');
-  if(spw){ var spt = spw.textContent; spw.textContent = ''; spt.split('').forEach(function(c, i){ var s = document.createElement('span'); s.className = 'sp-ch'; s.style.setProperty('--i', i); s.textContent = c; spw.appendChild(s); }); }
+  if(spw && document.documentElement.getAttribute('data-design') !== 'classic'){ var spt = spw.textContent; spw.textContent = ''; spt.split('').forEach(function(c, i){ var s = document.createElement('span'); s.className = 'sp-ch'; s.style.setProperty('--i', i); s.textContent = c; spw.appendChild(s); }); }
   // "Lädt" sofort in der richtigen Sprache (die Sprachdateien kommen erst später)
   var T = {de:'Lädt', en:'Loading', pl:'Ładowanie', fr:'Chargement', es:'Cargando', tr:'Yükleniyor', ko:'로딩 중', pt:'Carregando', ru:'Загрузка', ja:'読み込み中'};
   var l = null;
@@ -3853,6 +3887,17 @@ html.perf .ctr-out{animation:none;}
         </button>
       </div>
       <p class="set-note" data-i18n="perf_mode_hint">Weniger Effekte, dafür flüssig – für schwächere PCs oder ohne Hardwarebeschleunigung.</p>
+      <div class="set-glabel" data-i18n="design_title">Design</div>
+      <div class="set-look" id="designLook" role="radiogroup">
+        <button type="button" class="look-tile" data-design="arena" role="radio" aria-checked="true">
+          <span class="look-prev lp-arena" aria-hidden="true"><span class="lp-card"><b></b><em></em><em></em></span></span>
+          <span class="look-txt"><span class="lbl" data-i18n="design_arena">Arena (neu)</span><small data-i18n="design_arena_hint">Gitterboden, schwebende Kopfleiste, 3D-Karten</small></span>
+        </button>
+        <button type="button" class="look-tile" data-design="classic" role="radio" aria-checked="false">
+          <span class="look-prev full" aria-hidden="true"><i class="lp-star"></i><i class="lp-star"></i><i class="lp-star"></i><span class="lp-card"><b></b><em></em><em></em></span></span>
+          <span class="look-txt"><span class="lbl" data-i18n="design_classic">Klassisch</span><small data-i18n="design_classic_hint">Das Design vor 2.9.0</small></span>
+        </button>
+      </div>
       <div class="set-glabel" data-i18n="accent_title">Akzentfarbe</div>
       <div class="accent-pick" id="accentPick" role="radiogroup">
         <button type="button" class="acc-sw" data-acc="#ff4655" role="radio" style="--sw:#ff4655" data-i18n-title="accent_default" data-tip="Standard"></button>
@@ -4123,10 +4168,6 @@ html.perf .ctr-out{animation:none;}
           <span class="set-ic" data-ic="sparkles"></span>
           <span class="st-txt"><span class="lbl" data-i18n="update_channel_dev">Dev-Versionen erhalten</span><small data-i18n="update_channel_dev_hint">Neue Funktionen vorab testen – können Fehler haben. Aus: nur stabile Versionen.</small></span>
           <span class="sw"></span>
-        </button>
-        <button type="button" class="set-row set-link" id="autoUpdTestBtn" hidden>
-          <span class="set-ic" data-ic="refresh"></span>
-          <span class="st-txt"><span class="lbl" data-i18n="autoupd_test">Auto-Update testen</span><small data-i18n="autoupd_test_hint">Tut so, als wärst du 6 Versionen hinterher – aktualisiert nach 60 s ohne Nachfrage</small></span>
         </button>
         <button type="button" class="set-row set-link" id="problemBtn">
           <span class="set-ic" data-ic="bug"></span>
@@ -5085,12 +5126,11 @@ html.perf .ctr-out{animation:none;}
   })();
 
   // Auto-Update bei großem Rückstand (2.7.7-dev1): der Dienst entscheidet (_auto_update_tick), die Seite
-  // zeigt nur den Countdown ("Jetzt"), danach einmal "automatisch aktualisiert". Test-Knopf nur in Dev-Builds.
+  // zeigt nur den Countdown ("Jetzt"), danach einmal "automatisch aktualisiert". Test-Knopf seit 2.9.0-dev4 entfernt (Nutzerwunsch).
   // setTimeout statt sofort: ON_PHONE wird weiter unten angelegt - direkter Zugriff warf in 2.7.7-dev1
   // "Cannot access 'ON_PHONE' before initialization" und hielt das ganze Hauptskript an.
   setTimeout(function initAutoUpdate(){
     if(ON_PHONE) return;
-    const btn = document.getElementById('autoUpdTestBtn');
     let tickTimer = 0, shownDone = '', noticeKey = '';
     const URL_ = '/api/rankyoinker/auto-update';
     function countdown(st){
@@ -5119,23 +5159,9 @@ html.perf .ctr-out{animation:none;}
     function poll(){
       fetch(LOG_URL + URL_, {cache: 'no-store'}).then(r => r.json()).then(st => {
         if(!st || !st.ok) return;
-        if(btn && /-dev/.test(CURRENT_VERSION)) btn.hidden = false;
         paint(st);
       }).catch(() => {});
     }
-    if(btn) btn.addEventListener('click', () => {
-      api(URL_, {action: 'simulate', behind: 6}).then(() => {
-        toast('info', t('autoupd_title'), t('autoupd_test_started'), {dur: 7000});
-        // der Dienst prueft sofort; Ergebnis (Countdown oder Wartegrund) kurz danach holen
-        setTimeout(() => fetch(LOG_URL + URL_, {cache: 'no-store'}).then(r => r.json()).then(st => {
-          if(!st || !st.ok) return;
-          if(st.state === 'wait') toast('warn', t('autoupd_title'), t('autoupd_wait', {why: st.why}), {dur: 9000});
-          else if(st.state === 'nouac') toast('error', t('autoupd_title'), t('autoupd_nouac'), {dur: 9000});
-          else if(st.state === 'error') toast('error', t('autoupd_title'), st.why || 'error', {dur: 9000});
-          else paint(st);
-        }).catch(() => {}), 2500);
-      }).catch(() => {});
-    });
     setTimeout(poll, 4000);
     setInterval(poll, 15000);
   }, 0);
@@ -5223,6 +5249,21 @@ html.perf .ctr-out{animation:none;}
   // window.ryAccent (perfBoot) setzt alle --accent*-Werte; gemerkt im localStorage ("ry_accent") und am PC
   // zusaetzlich in config.json ("accent") - von dort bekommt auch das Spiel-Overlay die Farbe.
   const ACCENT_KEY = 'ry_accent';
+  // Design-Wahl (2.9.0-dev4, Nutzerwunsch: zwischen altem und neuem Design selbst wechseln) - nur localStorage
+  const designTiles = document.querySelectorAll('#designLook .look-tile[data-design]');
+  function designMark(){
+    const cur = window.ryDesignNow ? window.ryDesignNow() : 'arena';
+    designTiles.forEach(b => {
+      const on = b.getAttribute('data-design') === cur;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+  designTiles.forEach(b => b.addEventListener('click', () => {
+    if(window.ryDesign) window.ryDesign(b.getAttribute('data-design'));
+    designMark();
+  }));
+  designMark();
   const accentSw = document.querySelectorAll('#accentPick .acc-sw[data-acc]');
   const accentCustom = document.getElementById('accentCustom'), accentInput = document.getElementById('accentInput');
   function accentNow(){
@@ -14073,7 +14114,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0-dev3";
+const CURRENT_VERSION = "2.9.0-dev4";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -14714,7 +14755,19 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   var H = document.documentElement;
   var RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
   var FINE = window.matchMedia ? matchMedia('(hover: hover) and (pointer: fine)') : {matches:true};
-  function calm(){ return H.classList.contains('perf') || RM.matches; }
+  function calm(){ return H.classList.contains('perf') || RM.matches || H.getAttribute('data-design') === 'classic'; }
+  // Umschalten auf „Klassisch“ (2.9.0-dev4): gesetzte Inline-Werte/Klassen wieder entfernen
+  window.addEventListener('ry-design', function(){
+    if(!calm()) return;
+    var st = document.getElementById('stars'); if(st) st.style.transform = '';
+    var n = document.querySelectorAll('.arena-floor, .match-hero .mh-bg, .rp-hero .rp-bg, .pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share');
+    for(var i = 0; i < n.length; i++) n[i].style.translate = '';
+    var tl = document.querySelectorAll('.tilt');
+    for(var j = 0; j < tl.length; j++){ tl[j].classList.remove('tilt'); ['--rx','--ry','--gx','--gy'].forEach(function(k){ tl[j].style.removeProperty(k); }); }
+    var rv = document.querySelectorAll('.rv, .rv-in');
+    for(var k = 0; k < rv.length; k++) rv[k].classList.remove('rv', 'rv-in');
+    H.removeAttribute('data-tdir');
+  });
   function $(s, r){ return (r || document).querySelector(s); }
   function vis(el){ return !!(el && el.offsetParent !== null); }
 
@@ -14851,7 +14904,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       if(!mw.classList.contains('open') || mw.classList.contains('closing')) return;
       var m = mw.querySelector('.modal');
       if(!m) return;
-      if(Date.now() - lastDown.t > 1500){ m.style.transformOrigin = ''; return; }
+      if(calm() || Date.now() - lastDown.t > 1500){ m.style.transformOrigin = ''; return; }
       var r = m.getBoundingClientRect();
       m.style.transformOrigin = Math.round(lastDown.x - r.left) + 'px ' + Math.round(lastDown.y - r.top) + 'px';
     }).observe(mw, {attributes:true, attributeFilter:['class']});
