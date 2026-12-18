@@ -1718,7 +1718,7 @@ html.perf .risk-ic-ring{animation:none;}
 .rp-note.has.t-smurf{color:#2a1300; background:#ffa257; border-color:transparent;}
 @media (hover:none){ .rp-note{opacity:.75;} }
 /* 2.6.3-dev4: Online-Status als Panel unter der oberen Leiste statt in den Einstellungen */
-.chat-pop{position:fixed; z-index:260; top:72px; right:22px; width:min(420px, calc(100vw - 24px)); max-height:calc(100dvh - 90px);
+.chat-pop{position:fixed; z-index:950; top:72px; right:22px; width:min(420px, calc(100vw - 24px)); max-height:calc(100dvh - 90px);
   display:flex; flex-direction:column; overflow:hidden; border-radius:24px; border:1px solid var(--line-2);
   background:linear-gradient(180deg, rgba(24,24,28,.96), rgba(11,11,13,.97));
   -webkit-backdrop-filter:blur(26px) saturate(150%); backdrop-filter:blur(26px) saturate(150%);
@@ -2403,25 +2403,42 @@ html.perf .chat-pop{-webkit-backdrop-filter:none; backdrop-filter:none; backgrou
   .lm-stats .lm-opt{display:none;}
 }
 
+/* Spieler-Fenster: „Komplettes Loadout“ erst ab dem laufenden Match (vorher leer → Abschnitt samt Überschrift weg, dev7) */
+.modal-loadout-box:has(#modalLoadout:empty){display:none;}
+
 /* ================= Tooltips (data-tip) =================
-   Eigene Blase statt des grauen Browser-Tooltips (title=""). */
-.ry-tip{position:fixed; left:0; top:0; z-index:1000; pointer-events:none; box-sizing:border-box;
-  max-width:min(320px, calc(100vw - 16px)); padding:7px 11px 8px; border-radius:10px;
-  background:#1a1a1f; border:1px solid var(--line-3); color:var(--text);
-  box-shadow:0 16px 36px -14px rgba(0,0,0,.95), 0 2px 10px rgba(0,0,0,.4);
+   Eigene Blase statt des grauen Browser-Tooltips (title="").
+   2.9.0-dev7 (Nutzer: „der text ploppt einfach auf und tpt sich … soll smooth auftauchen und sich smooth bewegen“):
+   Position über `translate` (left/top bleiben 0), beim Weiterziehen zum Nachbarn gleiten Position, Größe und Pfeil
+   (`.glide`), der Text blendet über (`.tip-in`). Erscheinen: leichtes Federn aus der Pfeilspitze. */
+@property --ax{syntax:'<length-percentage>'; inherits:true; initial-value:50%;}
+.ry-tip{position:fixed; left:0; top:0; z-index:1000; pointer-events:none; box-sizing:border-box; overflow:hidden;
+  max-width:min(320px, calc(100vw - 16px)); padding:7px 11px 8px; border-radius:11px;
+  background:linear-gradient(180deg, rgba(34,34,40,.97), rgba(22,22,27,.97)); border:1px solid var(--line-3); color:var(--text);
+  box-shadow:0 18px 40px -14px rgba(0,0,0,.95), 0 2px 10px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);
   font:500 12px/1.45 var(--font-body); letter-spacing:0; text-align:left; text-transform:none;
   white-space:pre-line; overflow-wrap:anywhere;
-  opacity:0; visibility:hidden; transform:translateY(5px) scale(.96); transform-origin:var(--ax, 50%) 100%;
-  transition:opacity .14s var(--ease), transform .2s var(--ease), visibility 0s linear .2s;}
-.ry-tip.below{transform:translateY(-5px) scale(.96); transform-origin:var(--ax, 50%) 0;}
-.ry-tip.on{opacity:1; visibility:visible; transform:none; transition:opacity .14s var(--ease), transform .2s var(--ease), visibility 0s;}
+  opacity:0; visibility:hidden; transform:translateY(6px) scale(.9); transform-origin:var(--ax, 50%) 100%;
+  transition:opacity .16s ease, transform .2s var(--ease), visibility 0s linear .2s;}
+.ry-tip.below{transform:translateY(-6px) scale(.9); transform-origin:var(--ax, 50%) 0;}
+.ry-tip.on{opacity:1; visibility:visible; transform:none;
+  transition:opacity .18s ease, transform .34s cubic-bezier(.34,1.45,.64,1), visibility 0s;}
+.ry-tip.on.glide{transition:opacity .18s ease, transform .34s cubic-bezier(.34,1.45,.64,1), visibility 0s,
+  translate .34s cubic-bezier(.22,1,.36,1), width .3s cubic-bezier(.22,1,.36,1), height .3s cubic-bezier(.22,1,.36,1), --ax .34s cubic-bezier(.22,1,.36,1);}
 .ry-tip.instant{transition:none;}
-.ry-tip::after{content:""; position:absolute; left:var(--ax, 50%); top:100%; width:9px; height:9px; margin:-4px 0 0 -5px;
-  background:#1a1a1f; border:solid var(--line-3); border-width:0 1px 1px 0; transform:rotate(45deg);}
-.ry-tip.below::after{top:auto; bottom:100%; margin:0 0 -4px -5px; border-width:1px 0 0 1px;}
+.ry-tip .tip-in{display:block; animation:tipTxt .26s ease both;}
+@keyframes tipTxt{from{opacity:0; transform:translateY(3px);}}
+/* Pfeil sitzt außerhalb der Blase (overflow:hidden würde ihn abschneiden) -> eigenes Element am Rand */
+.ry-tip-arrow{position:fixed; left:0; top:0; z-index:1001; width:10px; height:10px; margin:-5px 0 0 -5px; pointer-events:none;
+  background:rgb(22,22,27); border:solid var(--line-3); border-width:0 1px 1px 0; transform:rotate(45deg) scale(.6); opacity:0;
+  transition:opacity .16s ease, transform .2s var(--ease);}
+.ry-tip-arrow.below{background:rgb(34,34,40); border-width:1px 0 0 1px;}
+.ry-tip-arrow.on{opacity:1; transform:rotate(45deg); transition:opacity .18s ease, transform .3s cubic-bezier(.34,1.45,.64,1);}
+.ry-tip-arrow.on.glide{transition:opacity .18s ease, transform .3s ease, translate .34s cubic-bezier(.22,1,.36,1);}
+.ry-tip-arrow.instant{transition:none;}
 .ry-tip b{display:block; font:700 13px/1.35 var(--font-display); letter-spacing:-.005em; color:var(--text); margin-bottom:2px;}
 .ry-tip .tb{color:var(--text-2);}
-@media (prefers-reduced-motion: reduce){ .ry-tip, .ry-tip.on{transition:none;} }
+@media (prefers-reduced-motion: reduce){ .ry-tip, .ry-tip.on, .ry-tip.on.glide, .ry-tip-arrow, .ry-tip-arrow.on{transition:opacity .12s ease;} .ry-tip .tip-in{animation:none;} }
 
 /* ================= Toasts ================= */
 #toastWrap{position:fixed; top:calc(var(--topbar-h) + 12px); right:18px; z-index:900; display:flex; flex-direction:column; gap:10px; align-items:flex-end; pointer-events:none; width:min(370px, calc(100vw - 32px));}
@@ -3192,8 +3209,6 @@ html:is([lang="ja"], [lang="ko"]) :is(.brand-word > span:first-child, .page-head
 .pcard.me{border-color:rgba(255,255,255,.28); box-shadow:0 0 0 1px rgba(255,255,255,.12), var(--shadow-card);}
 .rp-ls-dot.me{background:var(--me-grad); border-color:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.12), 0 0 22px rgba(255,255,255,.45);}
 .rp-ls-legend .me i{--rc:#fff; background:var(--me-grad);}
-/* Krissel-Schrift (siehe ryDecode im Skript): Zeichen bekommen ihre gemessene Breite */
-.ry-dec-w{white-space:nowrap;}
 
 /* ================= Chat-Animationen (2.7.5-dev1) ================= */
 .cfx-status{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:12px 2px 0; padding:12px 14px; border-radius:14px;
@@ -3503,14 +3518,74 @@ html:is([lang="ja"], [lang="ko"]) .pcard-portrait .pname{font-style:normal; font
 :root{--font-code:'Geist Mono',ui-monospace,'SFMono-Regular',Consolas,monospace; --font-mono:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;}
 code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !important;}
 
-/* ---------- Sounds (dev5): Einstellungen → Darstellung ---------- */
-.sfx-vol{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:10px 2px 0;}
-.sfx-vol > span{font-size:12.5px; color:var(--text-3); margin-right:6px;}
-.sfx-vol button{height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--line-2, var(--line)); background:rgba(255,255,255,.03);
-  color:var(--text-2); font:600 12.5px var(--font-body); cursor:pointer; transition:background .2s ease, border-color .2s ease, color .2s ease;}
-.sfx-vol button:hover{border-color:var(--line-3, var(--line)); color:var(--text);}
-.sfx-vol button.on{background:var(--accent-soft); border-color:var(--accent-line); color:var(--text);}
-.sfx-vol.off{opacity:.45; pointer-events:none;}
+/* ---------- Sounds: Knopf oben links neben dem Zahnrad + Panel (dev7), Regler auch in Einstellungen → Darstellung ---------- */
+.sfx-vol{display:flex; align-items:center; gap:14px; margin:10px 2px 0; padding:12px 16px; border-radius:16px;
+  background:rgba(255,255,255,.022); border:1px solid var(--glass-line, var(--line)); transition:opacity .25s ease;}
+.sfx-vol > span{flex:none; font-size:13px; color:var(--text-2);}
+.sfx-vol.off{opacity:.45;}
+.sfx-pct{flex:none; min-width:44px; text-align:right; font:700 13px var(--font-display); font-variant-numeric:tabular-nums; color:var(--text);}
+.sfx-range{-webkit-appearance:none; appearance:none; flex:1; min-width:0; height:24px; margin:0; background:transparent; cursor:pointer; --p:60%;}
+.sfx-range:focus-visible{outline:none;}
+.sfx-range::-webkit-slider-runnable-track{height:6px; border-radius:6px;
+  background:linear-gradient(90deg, var(--accent-2, var(--accent)), var(--accent)) 0 0/var(--p) 100% no-repeat, rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.5);}
+.sfx-range::-moz-range-track{height:6px; border-radius:6px; background:rgba(255,255,255,.1);}
+.sfx-range::-moz-range-progress{height:6px; border-radius:6px; background:var(--accent);}
+.sfx-range::-webkit-slider-thumb{-webkit-appearance:none; width:16px; height:16px; margin-top:-5px; border-radius:50%; background:#fff; border:0;
+  box-shadow:0 0 0 4px rgba(var(--accent-rgb),.28), 0 3px 10px rgba(0,0,0,.6); transition:transform .25s var(--spring), box-shadow .25s ease;}
+.sfx-range::-moz-range-thumb{width:16px; height:16px; border-radius:50%; background:#fff; border:0; box-shadow:0 0 0 4px rgba(var(--accent-rgb),.28), 0 3px 10px rgba(0,0,0,.6);}
+.sfx-range:hover::-webkit-slider-thumb{transform:scale(1.12);}
+.sfx-range:active::-webkit-slider-thumb, .sfx-range:focus-visible::-webkit-slider-thumb{transform:scale(1.22); box-shadow:0 0 0 7px rgba(var(--accent-rgb),.24), 0 3px 12px rgba(0,0,0,.6);}
+.muted .sfx-range::-webkit-slider-runnable-track, .sfx-vol.off .sfx-range::-webkit-slider-runnable-track{background:rgba(255,255,255,.22) 0 0/var(--p) 100% no-repeat, rgba(255,255,255,.08);}
+.muted .sfx-range::-webkit-slider-thumb, .sfx-vol.off .sfx-range::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(255,255,255,.08), 0 3px 10px rgba(0,0,0,.6);}
+/* Symbol: Wellen je nach Lautstärke, Kreuz bei stumm; beim Abspielen schwingen die Wellen kurz (.ping) */
+.sfx-ic path{transition:opacity .25s ease, transform .35s var(--spring); transform-box:fill-box; transform-origin:0 50%;}
+.sfx-ic .mx{opacity:0; transform:scale(.4); transform-origin:50% 50%;}
+[data-lv="1"] .sfx-ic .w2, [data-lv="0"] .sfx-ic .w2, [data-lv="m"] .sfx-ic .w2{opacity:0; transform:scale(.6);}
+[data-lv="0"] .sfx-ic .w1, [data-lv="m"] .sfx-ic .w1{opacity:0; transform:scale(.6);}
+[data-lv="m"] .sfx-ic .mx, [data-lv="0"] .sfx-ic .mx{opacity:1; transform:none;}
+.sfx-btn[data-lv="m"], .sfx-btn[data-lv="0"]{color:var(--text-3);}
+.sfx-btn[aria-expanded="true"]{color:var(--text); border-color:var(--accent-line); background:var(--accent-soft);}
+.sfx-btn.ping .w1{animation:sfxWave .42s ease;} .sfx-btn.ping .w2{animation:sfxWave .42s ease .06s;}
+@keyframes sfxWave{40%{transform:translateX(1.5px) scale(1.12); opacity:1;}}
+.sfx-pop{position:fixed; z-index:950; top:72px; right:22px; width:min(264px, calc(100vw - 24px)); padding:13px 14px 12px; border-radius:18px;
+  background:linear-gradient(180deg, rgba(30,30,36,.94), rgba(16,16,20,.96)); border:1px solid var(--glass-line, var(--line-2));
+  -webkit-backdrop-filter:blur(22px) saturate(150%); backdrop-filter:blur(22px) saturate(150%);
+  box-shadow:0 26px 60px -22px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06);
+  transform-origin:calc(100% - 18px) -6px; transform:translateY(-8px) scale(.9); opacity:0; visibility:hidden;
+  transition:transform .3s var(--ease), opacity .18s ease, visibility 0s linear .3s;}
+.sfx-pop.open{transform:none; opacity:1; visibility:visible; transition:transform .45s cubic-bezier(.34,1.4,.64,1), opacity .2s ease, visibility 0s;}
+.sfx-pop-head{display:flex; align-items:center; gap:9px; font:700 13.5px var(--font-display); letter-spacing:-.01em;}
+.sfx-pop-head .sfx-pct{margin-left:auto;}
+.sfx-pop-row{display:flex; align-items:center; gap:10px; margin-top:11px;}
+.sfx-mute{flex:none;}
+.sfx-mute[aria-pressed="true"]{color:var(--accent); border-color:var(--accent-line); background:var(--accent-soft);}
+.sfx-eq{display:inline-flex; align-items:flex-end; gap:2px; height:12px;}
+.sfx-eq i{width:3px; height:4px; border-radius:2px; background:var(--accent); opacity:.85; transition:height .3s ease;}
+.sfx-pop.open .sfx-eq i{animation:sfxEq 1.1s ease-in-out infinite;}
+.sfx-eq i:nth-child(2){animation-delay:-.35s !important;} .sfx-eq i:nth-child(3){animation-delay:-.7s !important;} .sfx-eq i:nth-child(4){animation-delay:-.2s !important;}
+@keyframes sfxEq{0%,100%{height:4px;} 50%{height:calc(4px + 8px * var(--eq, .6));}}
+.sfx-pop.muted .sfx-eq i{animation:none !important; height:3px; background:var(--text-4);}
+.sfx-pop.muted .sfx-pct{color:var(--text-3);}
+:where(html.perf) .sfx-pop{background:#18181c;}
+@media (prefers-reduced-motion: reduce){ .sfx-pop.open .sfx-eq i, .sfx-btn.ping path{animation:none;} }
+
+/* ---------- Kopfleiste: Tabs mittig, solange Platz ist; sonst stufenweise kompakter (fitTop, dev7) ----------
+   tb-side: Tabs zwischen Logo und rechtem Block statt exakt mittig; tb-icons: Tabs nur mit Symbol (Name im Tooltip);
+   tb-tight: Spiel-Umschalter + Chips wie am Handy. Vorher schob der rechte Block die Tabs unter sich (Nutzer: „wenn man
+   das fenster zu klein zieht verschwindet match, skins, shop“). */
+@media (min-width:861px){
+  .topbar-inner{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);}
+  .topbar-inner.tb-side{grid-template-columns:auto minmax(0,1fr) auto;}
+  .tb-icons .tab > span{display:none;}
+  .tb-icons .tab{padding:0 14px;}
+  .tb-tight .gsw-btn span{display:none;}
+  .tb-tight .gsw-btn{padding:0 10px;}
+  .tb-tight .chat-chip .cc-lbl, .tb-tight .chat-chip .cc-caret, .tb-tight .sess-chip .sc-rr, .tb-tight .sess-chip svg{display:none;}
+  .tb-tight .chat-chip{padding:0 11px;}
+  .tb-tight .sess-chip{padding:0 10px;}
+  .tb-tight .tb-right{gap:7px;}
+}
 
 /* ---------- Geheimnis: 3× aufs Logo oben links (dev5) ---------- */
 .brand-mark{cursor:pointer;}
@@ -3825,10 +3900,24 @@ html.perf .ctr-out{animation:none;}
       </div>
       <button type="button" class="chat-chip sess-chip" id="sessChip" aria-haspopup="dialog" aria-expanded="false" aria-controls="sessPop" hidden></button>
       <button type="button" class="chat-chip" id="chatChip" aria-haspopup="dialog" aria-expanded="false" aria-controls="chatPop" hidden></button>
+      <button type="button" class="icon-btn sfx-btn" id="sfxBtn" data-i18n-title="sfx_title" data-tip="Sounds" aria-haspopup="dialog" aria-expanded="false" aria-controls="sfxPop" data-lv="2"><svg class="sfx-ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="spk" d="M11 5 6 9H3v6h3l5 4z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="mx" d="m16 9 6 6"/><path class="mx" d="m22 9-6 6"/></svg></button>
       <button class="icon-btn" id="sidebarToggle" data-i18n-title="settings" data-tip="Einstellungen">⚙</button>
     </div>
   </div>
 </header>
+
+<!-- Sounds (2.9.0-dev7): kleines Panel unter #sfxBtn - stumm + Lautstärke 0–100 % (localStorage ry_sfx / ry_sfx_pct) -->
+<div class="sfx-pop" id="sfxPop" role="dialog" aria-labelledby="sfxPopTitle" aria-hidden="true">
+  <div class="sfx-pop-head">
+    <span class="sfx-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span id="sfxPopTitle" data-i18n="sfx_title">Sounds</span>
+    <b class="sfx-pct" id="sfxPopPct">60 %</b>
+  </div>
+  <div class="sfx-pop-row">
+    <button type="button" class="icon-btn sm sfx-mute" id="sfxMute" data-i18n-title="sfx_mute" data-tip="Stummschalten" aria-pressed="false" data-lv="2"><svg class="sfx-ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="spk" d="M11 5 6 9H3v6h3l5 4z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="mx" d="m16 9 6 6"/><path class="mx" d="m22 9-6 6"/></svg></button>
+    <input type="range" class="sfx-range" id="sfxRange" min="0" max="100" step="1" value="60" data-i18n-aria-label="sfx_volume" aria-label="Lautstärke">
+  </div>
+</div>
 
 <!-- Session-Uebersicht (2.6.7): Bilanz der laufenden Session, oeffnet sich unter #sessChip. Daten: /api/playsession. -->
 <div class="chat-pop sess-pop" id="sessPop" role="dialog" aria-labelledby="sessPopTitle" aria-hidden="true">
@@ -3967,11 +4056,10 @@ html.perf .ctr-out{animation:none;}
           <span class="sw"></span>
         </button>
       </div>
-      <div class="sfx-vol" id="sfxVol" role="radiogroup">
+      <div class="sfx-vol" id="sfxVol">
         <span data-i18n="sfx_volume">Lautstärke</span>
-        <button type="button" data-v="1" role="radio" data-i18n="sfx_vol_low">Leise</button>
-        <button type="button" data-v="2" role="radio" data-i18n="sfx_vol_mid">Normal</button>
-        <button type="button" data-v="3" role="radio" data-i18n="sfx_vol_high">Laut</button>
+        <input type="range" class="sfx-range" id="sfxRangeSet" min="0" max="100" step="1" value="60" data-i18n-aria-label="sfx_volume" aria-label="Lautstärke">
+        <b class="sfx-pct" id="sfxPctSet">60 %</b>
       </div>
     </section>
 
@@ -4555,6 +4643,11 @@ html.perf .ctr-out{animation:none;}
     tip.className = 'ry-tip';
     tip.setAttribute('role', 'tooltip');
     document.body.appendChild(tip);
+    const arrow = document.createElement('div');
+    arrow.className = 'ry-tip-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(arrow);
+    let hideT = 0, morphT = 0, morphing = false, lastRect = '';
     const TAP_SKIP = 'button, a[href], input, select, textarea, label, summary, [role="button"]';
     let cur = null, timer = 0, watch = 0, tapHide = 0, warmUntil = 0, px = -1, py = -1, shown = '';
     function find(el){
@@ -4575,40 +4668,70 @@ html.perf .ctr-out{animation:none;}
     function fill(n){
       const head = n.getAttribute('data-tip-head');
       tip.textContent = '';
-      if(head){ const b = document.createElement('b'); b.textContent = head; tip.appendChild(b); }
+      const wrap = document.createElement('span');
+      wrap.className = 'tip-in';
+      if(head){ const b = document.createElement('b'); b.textContent = head; wrap.appendChild(b); }
       const s = document.createElement('span');
       if(head) s.className = 'tb';
       s.textContent = n.getAttribute('data-tip');
-      tip.appendChild(s);
+      wrap.appendChild(s);
+      tip.appendChild(wrap);
       shown = key(n);
     }
-    function place(){
+    // glide: Position, Größe und Pfeil gleiten vom alten Platz zum neuen (Text bleibt dabei in seiner
+    // Endbreite, die Blase wächst/schrumpft darum herum), sonst sitzt alles sofort.
+    function place(glide){
       const r = cur.getBoundingClientRect();
-      tip.style.left = '0px';
+      const fromW = tip.offsetWidth, fromH = tip.offsetHeight;
+      const inner = tip.firstChild;
+      tip.style.width = tip.style.height = '';
+      if(inner) inner.style.width = '';
       const tw = tip.offsetWidth, th = tip.offsetHeight;
-      const vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 9;
+      const vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 10;
       const below = r.top - th - gap < 6 && r.bottom + th + gap <= vh - 6;
-      const left = Math.max(8, Math.min(vw - tw - 8, r.left + r.width / 2 - tw / 2));
-      tip.style.left = Math.round(left) + 'px';
-      tip.style.top = Math.round(below ? r.bottom + gap : r.top - th - gap) + 'px';
-      tip.style.setProperty('--ax', Math.round(Math.max(14, Math.min(tw - 14, r.left + r.width / 2 - left))) + 'px');
+      const left = Math.round(Math.max(8, Math.min(vw - tw - 8, r.left + r.width / 2 - tw / 2)));
+      const top = Math.round(below ? r.bottom + gap : r.top - th - gap);
+      const ax = Math.round(Math.max(14, Math.min(tw - 14, r.left + r.width / 2 - left)));
+      clearTimeout(morphT);
+      if(glide && (Math.abs(fromW - tw) > 1 || Math.abs(fromH - th) > 1)){
+        if(inner) inner.style.width = inner.offsetWidth + 'px';
+        tip.style.width = fromW + 'px'; tip.style.height = fromH + 'px';
+        void tip.offsetWidth;
+        tip.style.width = tw + 'px'; tip.style.height = th + 'px';
+        morphing = true;
+        morphT = setTimeout(() => { morphing = false; tip.style.width = tip.style.height = ''; if(tip.firstChild) tip.firstChild.style.width = ''; }, 340);
+      } else morphing = false;
+      tip.classList.toggle('glide', !!glide);
+      arrow.classList.toggle('glide', !!glide);
+      tip.style.translate = left + 'px ' + top + 'px';
+      tip.style.setProperty('--ax', ax + 'px');
+      arrow.style.translate = (left + ax) + 'px ' + (below ? top : top + th) + 'px';
       tip.classList.toggle('below', below);
+      arrow.classList.toggle('below', below);
+      lastRect = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join();
     }
-    function show(n, instant){
-      clearTimeout(timer);
+    // mode: 'glide' = vom Nachbarn herübergleiten, 'instant' = ohne Animation (Tastatur), sonst weich auftauchen
+    function show(n, mode){
+      clearTimeout(timer); clearTimeout(hideT);
+      const glide = mode === 'glide' && (tip.classList.contains('on') || Date.now() < warmUntil);
       cur = n;
       fill(n);
-      tip.classList.toggle('instant', !!instant);
-      place();
+      tip.classList.toggle('instant', mode === 'instant');
+      arrow.classList.toggle('instant', mode === 'instant');
+      place(glide);
       tip.classList.add('on');
+      arrow.classList.add('on');
       clearInterval(watch);
       watch = setInterval(check, 250);
     }
-    function hide(){
-      clearTimeout(timer); clearInterval(watch); clearTimeout(tapHide);
+    // soft: kurz warten - zieht die Maus über eine Lücke zum Nachbarn, gleitet die Blase hinüber statt zu verschwinden
+    function hide(soft){
+      if(soft === true){ clearTimeout(hideT); hideT = setTimeout(hide, 110); return; }
+      clearTimeout(timer); clearTimeout(hideT); clearInterval(watch); clearTimeout(tapHide);
       if(cur) warmUntil = Date.now() + 450;   // gleich zum Nachbarn weiter: ohne Verzögerung
       cur = null;
       tip.classList.remove('on', 'instant');
+      arrow.classList.remove('on', 'instant');
     }
     // Die Seite rendert regelmäßig neu (Spielerkarten, Agentenauswahl). Ist das
     // Element weg, das unter dem Zeiger suchen, statt die Blase zu verlieren.
@@ -4620,21 +4743,22 @@ html.perf .ctr-out{animation:none;}
         if(!n) return hide();
         cur = n;
       }
-      if(key(cur) !== shown) fill(cur);
-      tip.classList.add('instant');
-      place();
+      if(morphing) return;
+      const r = cur.getBoundingClientRect();
+      const rect = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join();
+      if(key(cur) !== shown){ fill(cur); place(true); }
+      else if(rect !== lastRect) place(true);
     }
     document.addEventListener('pointermove', e => { if(e.pointerType !== 'touch'){ px = e.clientX; py = e.clientY; } }, {passive: true});
     document.addEventListener('pointerover', e => {
       if(e.pointerType === 'touch') return;
       px = e.clientX; py = e.clientY;
       const n = find(e.target);
-      if(n === cur) return;
+      if(n === cur){ clearTimeout(hideT); return; }
       clearTimeout(timer);
-      if(cur) hide();
-      if(!n) return;
-      const warm = Date.now() < warmUntil;
-      timer = setTimeout(() => { if(n.isConnected) show(n, warm); }, warm ? 0 : 320);
+      if(!n){ if(cur) hide(true); return; }
+      if(cur || Date.now() < warmUntil){ show(n, 'glide'); return; }
+      timer = setTimeout(() => { if(n.isConnected) show(n); }, 320);
     }, true);
     document.addEventListener('pointerout', e => {
       if(!e.relatedTarget && e.pointerType !== 'touch'){ hide(); warmUntil = 0; }   // Fenster verlassen
@@ -4650,7 +4774,7 @@ html.perf .ctr-out{animation:none;}
     }, true);
     document.addEventListener('focusin', e => {
       const n = e.target.matches && e.target.matches(':focus-visible') ? find(e.target) : null;
-      if(n && n !== cur){ px = -1; show(n, true); }
+      if(n && n !== cur){ px = -1; show(n, cur ? 'glide' : 'instant'); }
     });
     document.addEventListener('focusout', () => { if(cur && px < 0) hide(); });
     document.addEventListener('keydown', e => { if(e.key === 'Escape' && cur) hide(); });
@@ -7522,8 +7646,10 @@ html.perf .ctr-out{animation:none;}
     // nachgeliefert hat (siehe refill_missing_loadouts in main.py, das
     // genau dafuer im Hintergrund weiter nachfragt und die Karte von
     // selbst aktualisiert, sobald es etwas findet).
+    // 2.9.0-dev7 (Nutzerwunsch): in Lobby/Agentenauswahl gar nichts zeigen statt „kommt erst im Match“ -
+    // der Abschnitt samt Überschrift bleibt leer und versteckt (#modalLoadoutBox:has(:empty)).
     const alreadyIngame = latestData && latestData.state === 'INGAME';
-    return `<div class="loadout-empty">${t(alreadyIngame ? 'loadout_pending' : 'loadout_transferred_ingame')}</div>`;
+    return alreadyIngame ? `<div class="loadout-empty">${t('loadout_pending')}</div>` : '';
   }
   function loadoutSpraysHtml(p){
     if(!(p.sprays && Object.values(p.sprays).some(s => s && s.displayIcon))) return '';
@@ -7588,8 +7714,8 @@ html.perf .ctr-out{animation:none;}
         <div id="modalStats"></div>
         <div class="sec-title" style="margin-top:22px;">${t('style_title')}</div>
         <div id="modalStyle"></div>
-        <div class="sec-title">${t('complete_loadout')}</div>
-        <div id="modalLoadout">${loadoutSkinsHtml(p)}</div>
+        <div class="modal-loadout-box"><div class="sec-title">${t('complete_loadout')}</div>
+        <div id="modalLoadout">${loadoutSkinsHtml(p)}</div></div>
         <div id="modalSprays">${loadoutSpraysHtml(p)}</div>
       </div>`;
     openModalWrap();
@@ -12067,6 +12193,62 @@ html.perf .ctr-out{animation:none;}
   document.querySelectorAll('#lolTabs .tab').forEach(b => b.addEventListener('click', () => setLolTab(b.getAttribute('data-ltab'))));
   window.addEventListener('resize', moveLolPill);
 
+  // ---- Kopfleiste einpassen (2.9.0-dev7) ----
+  // Tabs stehen mittig in der Insel, solange links und rechts genug Platz ist. Sonst Stufe für Stufe kompakter:
+  // tb-side (Tabs zwischen Logo und rechtem Block), tb-icons (nur Symbole, Name als Tooltip), tb-tight (Umschalter
+  // und Chips wie am Handy). Vorher lag der rechte Block bei schmalem Fenster über den Tabs. Am Handy (≤ 860 px)
+  // sitzen die Tabs unten - dort nichts zu tun.
+  const TB_LEVELS = [[], ['tb-side'], ['tb-side', 'tb-icons'], ['tb-side', 'tb-icons', 'tb-tight']];
+  let tbFitBusy = false;
+  function rowWidth(el){
+    if(!el) return 0;
+    const kids = [...el.children].filter(k => k.offsetParent !== null && getComputedStyle(k).position !== 'absolute');
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    return kids.reduce((s, k) => s + k.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1);
+  }
+  function fitTop(){
+    const inner = document.querySelector('.topbar-inner');
+    if(!inner || tbFitBusy) return;
+    tbFitBusy = true;
+    const all = ['tb-side', 'tb-icons', 'tb-tight'];
+    const before = all.filter(c => inner.classList.contains(c)).join();
+    let level = 0;
+    if(window.innerWidth > 860){
+      const cs = getComputedStyle(inner);
+      const W = inner.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const gap = parseFloat(cs.columnGap) || 16;
+      const tabs = document.body.classList.contains('lol-mode') ? document.getElementById('lolTabs') : document.getElementById('tabs');
+      const left = rowWidth(inner.querySelector('.tb-left .brand'));
+      for(level = 0; level < TB_LEVELS.length; level++){
+        all.forEach(c => inner.classList.toggle(c, TB_LEVELS[level].includes(c)));
+        const tw = tabs ? tabs.getBoundingClientRect().width : 0, right = rowWidth(inner.querySelector('.tb-right'));
+        const fits = level === 0 ? Math.max(left, right) + gap <= (W - tw) / 2 : left + tw + right + gap * 2 + 8 <= W;
+        if(fits) break;
+      }
+      level = Math.min(level, TB_LEVELS.length - 1);
+    }
+    all.forEach(c => inner.classList.toggle(c, TB_LEVELS[level].includes(c)));
+    // Nur-Symbol-Tabs: Name als Tooltip/Screenreader-Name
+    document.querySelectorAll('#tabs .tab, #lolTabs .tab').forEach(b => {
+      const name = (b.querySelector('span') || {}).textContent || '';
+      if(TB_LEVELS[level].includes('tb-icons')){ b.setAttribute('data-tip', name); b.setAttribute('aria-label', name); }
+      else if(b.hasAttribute('data-tip')){ b.removeAttribute('data-tip'); b.removeAttribute('aria-label'); }
+    });
+    if(TB_LEVELS[level].join() !== before){ movePill(); moveLolPill(); moveGswPill(); }
+    tbFitBusy = false;
+  }
+  window.addEventListener('resize', fitTop);
+  if(window.ResizeObserver){
+    let tbRaf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(tbRaf); tbRaf = requestAnimationFrame(fitTop); });
+    // jedes Element einzeln: Chips tauchen erst nach dem Laden auf, der rechte Block selbst ändert dabei seine Größe
+    // nicht (der Inhalt ragt nur über) - darum nicht nur den Block beobachten
+    document.querySelectorAll('.tb-right > *, #tabs, #lolTabs, .tb-left .brand > *').forEach(el => ro.observe(el));
+  }
+  new MutationObserver(() => requestAnimationFrame(fitTop)).observe(document.body, {attributes: true, attributeFilter: ['class']});
+  setTimeout(fitTop, 0);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTop);
+
   function loadLolSelf(){
     api('/api/lol/session').then(j => {
       if(j && j.ok){
@@ -14200,7 +14382,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0-dev6";
+const CURRENT_VERSION = "2.9.0-dev7";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -14727,110 +14909,6 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 })();
 // ===========================================================================================
 </script>
-<script>
-// ===========================================================================================
-// Krissel-Schrift wie rankyoinker.de (Design v2, 2.7.5-dev1). Gleiche, layout-stabile Fassung wie
-// public/v2.js der Website: Zeichen behalten ihre gemessene Breite, am Ende (und bei jedem
-// Abbruch) steht immer der Originaltext. Läuft auf großen Überschriften, wenn ihr Text wechselt.
-(function () {
-  "use strict";
-  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // --- Krissel-Schrift: Text entschlüsselt sich aus zufälligen Zeichen ---
-  // Fix 2026-12-11: Jedes Zeichen steht während des Effekts in einem Kasten mit seiner
-  // gemessenen Originalbreite und Wörter brechen nicht um → kein Springen der Zeilen.
-  // Am Ende (und bei jedem Abbruch) kommt immer der Originaltext zurück; ersetzt jemand
-  // anderes (i18n.js beim Sprachwechsel) den Inhalt, bleibt dessen Text stehen.
-  var GLYPHS = "!<>-_\\/[]{}=+*^?#01ABCDEFX$%&";
-  function rnd() { return GLYPHS[(Math.random() * GLYPHS.length) | 0]; }
-  function decode(el, duration) {
-    return;   // 2.9.0-dev5: Krissel-/„Hacker“-Effekt auf Nutzerwunsch aus (Funktion bleibt, damit Aufrufer nichts merken)
-    if (reduceMotion || document.documentElement.classList.contains('perf') || !el || !document.createRange) return;
-    if (el._decoding) {
-      if (el._fxFirst && !el._fxFirst.isConnected) el._fxRestore();   // alter Lauf, Inhalt schon ersetzt
-      else return;
-    }
-    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
-    while (walker.nextNode()) if (walker.currentNode.nodeValue.trim()) nodes.push(walker.currentNode);
-    if (!nodes.length) return;
-    var range = document.createRange(), parts = [], cells = [];
-    nodes.forEach(function (node) {
-      var text = node.nodeValue, widths = [];
-      for (var i = 0; i < text.length; i++) {
-        range.setStart(node, i); range.setEnd(node, i + 1);
-        widths.push(range.getBoundingClientRect().width);
-      }
-      var cs = getComputedStyle(node.parentNode);
-      var clip = (cs.webkitBackgroundClip || cs.backgroundClip) === "text" && cs.backgroundImage !== "none" ? cs.backgroundImage : "";
-      var frag = document.createDocumentFragment(), made = [], word = null;
-      for (var j = 0; j < text.length; j++) {
-        var ch = text[j];
-        if (!ch.trim()) { word = null; var sp = document.createTextNode(ch); frag.appendChild(sp); made.push(sp); continue; }
-        if (!word) { word = document.createElement("span"); word.className = "ry-dec-w"; frag.appendChild(word); made.push(word); }
-        var c = document.createElement("span");
-        c.textContent = ch;
-        c.style.cssText = "display:inline-block;text-align:center;overflow:visible;vertical-align:baseline;width:" + widths[j].toFixed(2) + "px"
-          + (clip ? ";background-image:" + clip + ";-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent" : "");
-        word.appendChild(c);
-        cells.push({ el: c, ch: ch, end: 0 });
-      }
-      parts.push({ node: node, made: made });
-      node.parentNode.replaceChild(frag, node);
-    });
-    cells.forEach(function (c) {
-      c.end = Math.random() * duration * 0.4 + duration * 0.3 + Math.random() * duration * 0.35;
-    });
-    var token = {};
-    el._decoding = token;
-    el._fxFirst = cells[0].el;
-    el._fxRestore = restore;
-    function restore() {
-      parts.forEach(function (p) {
-        var first = p.made[0];
-        if (!first || !first.parentNode) return;              // Inhalt wurde ersetzt → nichts zurücklegen
-        first.parentNode.insertBefore(p.node, first);
-        p.made.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
-      });
-      parts = [];
-      if (el._decoding === token) el._decoding = false;
-    }
-    var t0 = null;
-    function frame(now) {
-      if (t0 === null) t0 = now;
-      var t = now - t0, done = true;
-      if (!parts.length) return;                               // schon zurückgelegt (Zeitlimit/Abbruch)
-      for (var i = 0; i < cells.length; i++) {
-        if (!cells[i].el.isConnected) { restore(); return; }  // jemand hat den Text ausgetauscht
-        var c = cells[i], want = t >= c.end ? c.ch : rnd();
-        if (t < c.end) done = false;
-        if (c.el.firstChild.nodeValue !== want) c.el.firstChild.nodeValue = want;
-      }
-      if (done) { restore(); return; }
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-    setTimeout(function () { if (parts.length) restore(); }, duration + 2500);  // Hintergrund-Tab: rAF steht still
-  }
-
-  window.ryDecode = decode;
-  var SEL = ".mh-title, .page-head h1, #statusCardTitle", seen = new WeakMap(), queued = false;
-  function scan() {
-    queued = false;
-    var now = Date.now();
-    document.querySelectorAll(SEL).forEach(function (el) {
-      if (el._decoding) return;
-      var t = (el.textContent || "").trim(), last = seen.get(el);
-      if (!t || (last && last.t === t)) return;
-      seen.set(el, { t: t, at: now });
-      if (last && now - last.at < 4000) return;          // Text wechselt laufend (Zähler o. Ä.) → in Ruhe lassen
-      if (!el.offsetParent || el.getBoundingClientRect().bottom < 0) return;
-      decode(el, 900);
-    });
-  }
-  function queue() { if (!queued) { queued = true; requestAnimationFrame(scan); } }
-  if ("MutationObserver" in window) new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, characterData: true });
-  queue();
-})();
-</script>
 <script id="arenaFx-js">
 // ===========================================================================================
 // Design „Arena“ (2.9.0-dev2): Effekte ohne Eingriff in die App-Logik - liest nur das DOM.
@@ -15033,15 +15111,24 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 <script id="sfx-js">
 // ===========================================================================================
 // Sounds (2.9.0-dev5, Nutzerwunsch „moderne Sounds … muten können“): alles per Web Audio erzeugt, keine Dateien.
-// window.rySfx(name[, sub]) - Einstellungen → Darstellung → Sounds (localStorage ry_sfx = '0' aus, ry_sfx_vol 1..3).
+// window.rySfx(name[, sub]) - Knopf oben rechts neben dem Zahnrad (dev7) + Einstellungen → Darstellung → Sounds
+// (localStorage ry_sfx = '0' stumm, ry_sfx_pct 0..100; das alte ry_sfx_vol 1..3 aus dev5 wird einmal übernommen).
 // Dazu das Geheimnis: 3× aufs Logo oben links → Team-Karten (jonaaas1337, Yeetcchy).
 (function(){
   "use strict";
   var AC = null, OUT = null, last = {};
-  var VOL = {1: .3, 2: .6, 3: 1};
+  var OLD_VOL = {1: 30, 2: 60, 3: 100};
   var GESTURE = {tap: 1, tab: 1, on: 1, off: 1, confirm: 1, open: 1, close: 1, egg: 1, egghint: 1, success: 1};
   function enabled(){ try{ return localStorage.getItem('ry_sfx') !== '0'; }catch(e){ return true; } }
-  function level(){ var v = 2; try{ v = +localStorage.getItem('ry_sfx_vol') || 2; }catch(e){} return v >= 1 && v <= 3 ? v : 2; }
+  function pct(){
+    var v = null;
+    try{
+      v = localStorage.getItem('ry_sfx_pct');
+      if(v === null){ var o = OLD_VOL[localStorage.getItem('ry_sfx_vol')]; if(o){ localStorage.setItem('ry_sfx_pct', o); localStorage.removeItem('ry_sfx_vol'); v = o; } }
+    }catch(e){}
+    v = v === null ? 60 : Math.round(+v);
+    return v >= 0 && v <= 100 ? v : 60;
+  }
   function ctx(){
     if(!AC){
       var C = window.AudioContext || window.webkitAudioContext;
@@ -15052,7 +15139,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
       OUT = AC.createGain(); OUT.connect(comp); comp.connect(AC.destination);
     }
     if(AC.state === 'suspended'){ try{ AC.resume(); }catch(e){} }
-    OUT.gain.value = VOL[level()] * .5;
+    OUT.gain.value = pct() / 100 * .5;
     return AC;
   }
   // ein weicher Ton: Hüllkurve kurz an, exponentiell aus; optional Gleiten (f2) und Tiefpass
@@ -15107,12 +15194,13 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     egghint: function(t, n){ tone(t, 600 + n * 220, .07, {f2: 900 + n * 260, g: .09}); }
   };
   window.rySfx = function(name, arg){
-    if(!enabled() || !SND[name]) return;
+    if(!enabled() || !SND[name] || pct() <= 0) return;
     var now = Date.now();
     if(now - (last[name] || 0) < 45) return;                 // Doppelklicks/Echos nicht doppelt spielen
     last[name] = now;
     if(!ctx()) return;
     var play = function(){ try{ SND[name](AC.currentTime + .01, arg); }catch(e){} };
+    ping();
     if(AC.state === 'running') play();
     // vor dem ersten Klick ist der Audio-Kontext gesperrt: nur Klick-Töne warten auf das Entsperren,
     // sonst kämen gesammelte Töne (Toasts, Phasen) beim ersten Klick alle auf einmal
@@ -15131,27 +15219,72 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     if(el.closest('button, a[href], [role="button"], [role="radio"], [role="tab"], .pcard, .look-tile, .acc-sw, label')) window.rySfx('tap');
   }, true);
 
-  // ---- Einstellungen: an/aus + Lautstärke ----
+  // ---- Knopf oben + Panel + Einstellungen: stumm und Lautstärke 0–100 % (alles bleibt gleich, egal wo man es ändert) ----
   var tg = document.getElementById('sfxToggle'), vb = document.getElementById('sfxVol');
-  function paintSet(){
-    var on = enabled(), v = level();
-    if(tg){ tg.classList.toggle('on', on); tg.setAttribute('aria-checked', on ? 'true' : 'false'); }
-    if(vb){
-      vb.classList.toggle('off', !on);
-      vb.querySelectorAll('button[data-v]').forEach(function(b){ var o = +b.getAttribute('data-v') === v; b.classList.toggle('on', o); b.setAttribute('aria-checked', o ? 'true' : 'false'); });
-    }
+  var btn = document.getElementById('sfxBtn'), pop = document.getElementById('sfxPop'), mute = document.getElementById('sfxMute');
+  var ranges = [document.getElementById('sfxRange'), document.getElementById('sfxRangeSet')].filter(Boolean);
+  var pcts = [document.getElementById('sfxPopPct'), document.getElementById('sfxPctSet')].filter(Boolean);
+  var pingT = 0;
+  function ping(){
+    if(!btn) return;
+    btn.classList.remove('ping'); void btn.offsetWidth; btn.classList.add('ping');
+    clearTimeout(pingT); pingT = setTimeout(function(){ btn.classList.remove('ping'); }, 500);
   }
-  if(tg) tg.addEventListener('click', function(){
-    try{ if(enabled()) localStorage.setItem('ry_sfx', '0'); else localStorage.removeItem('ry_sfx'); }catch(e){}
+  function fmt(v){
+    try{ return new Intl.NumberFormat(document.documentElement.lang || undefined, {style: 'percent'}).format(v / 100); }catch(e){ return v + ' %'; }
+  }
+  function tr(k, d){ try{ return window.ryT ? window.ryT(k) : d; }catch(e){ return d; } }
+  function paintSet(){
+    var on = enabled(), v = pct(), lv = !on ? 'm' : v <= 0 ? '0' : v < 40 ? '1' : '2';
+    if(tg){ tg.classList.toggle('on', on); tg.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    if(vb) vb.classList.toggle('off', !on);
+    ranges.forEach(function(r){ if(document.activeElement !== r || +r.value !== v) r.value = v; r.style.setProperty('--p', v + '%'); });
+    pcts.forEach(function(p){ p.textContent = on ? fmt(v) : tr('sfx_muted', 'Stumm'); });
+    [btn, mute].forEach(function(b){ if(b) b.setAttribute('data-lv', lv); });
+    if(mute) mute.setAttribute('aria-pressed', on ? 'false' : 'true');
+    if(pop){ pop.classList.toggle('muted', !on || v <= 0); pop.style.setProperty('--eq', (Math.max(.15, v / 100)).toFixed(2)); }
+  }
+  function setOn(on){ try{ if(on) localStorage.removeItem('ry_sfx'); else localStorage.setItem('ry_sfx', '0'); }catch(e){} paintSet(); }
+  var probeT = 0;
+  function setPct(v, probe){
+    v = Math.max(0, Math.min(100, Math.round(+v) || 0));
+    try{ localStorage.setItem('ry_sfx_pct', v); }catch(e){}
+    if(v > 0 && !enabled()) setOn(true);                        // Regler hochziehen hebt Stumm auf
     paintSet();
+    if(probe && v > 0){ clearTimeout(probeT); probeT = setTimeout(function(){ window.rySfx(probe); }, probe === 'tap' ? 0 : 60); }
+  }
+  if(tg) tg.addEventListener('click', function(){ setOn(!enabled()); });
+  ranges.forEach(function(r){
+    r.addEventListener('input', function(){ setPct(r.value, 'tap'); });
+    r.addEventListener('change', function(){ setPct(r.value, 'success'); });
   });
-  if(vb) vb.addEventListener('click', function(e){
-    var b = e.target.closest('button[data-v]'); if(!b) return;
-    try{ localStorage.setItem('ry_sfx_vol', b.getAttribute('data-v')); }catch(e){}
-    paintSet();
-    window.rySfx('success');                                  // Probe in der neuen Lautstärke
+  if(mute) mute.addEventListener('click', function(){
+    if(enabled() && pct() > 0) setOn(false);
+    else { if(pct() <= 0) setPct(60); setOn(true); window.rySfx('on'); }
   });
+  // Panel: öffnet unter dem Knopf, schließt bei Klick daneben / Esc
+  function popOpen(){ return !!(pop && pop.classList.contains('open')); }
+  function popShow(open){
+    if(!pop || !btn) return;
+    if(open){
+      var r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      pop.style.top = Math.round(r.bottom + 10) + 'px';
+      pop.style.right = Math.max(8, Math.round(vw - r.right - 6)) + 'px';
+      paintSet();
+    }
+    pop.classList.toggle('open', open);
+    pop.setAttribute('aria-hidden', open ? 'false' : 'true');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if(btn) btn.addEventListener('click', function(){ popShow(!popOpen()); });
+  document.addEventListener('pointerdown', function(e){
+    if(popOpen() && !pop.contains(e.target) && !(btn && btn.contains(e.target))) popShow(false);
+  }, true);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && popOpen()){ popShow(false); if(btn) btn.focus(); } });
+  window.addEventListener('resize', function(){ if(popOpen()) popShow(true); });
+  window.addEventListener('storage', function(e){ if(e.key === 'ry_sfx' || e.key === 'ry_sfx_pct') paintSet(); });
   paintSet();
+  setTimeout(paintSet, 1500);                                   // Texte geladen („Stumm“, Prozentformat; Sprachwechsel lädt die Seite neu)
 
   // ---- Geheimnis: 3× aufs Logo ----
   var egg = document.getElementById('ryEgg'), warp = document.getElementById('eggWarp');

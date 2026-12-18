@@ -50,10 +50,14 @@ SCOUT_H = 17       # Scouting-Zeile unter Gegnern im Tab-Overlay (2.7.0-dev3)
 ROW_GAP = 3
 RANK_W = 150
 FORM_W = 50        # "Letzte 5": Punktreihe + Bilanz
-RADIUS = 18
+RADIUS = 20
 GRADE_TILE = 56    # Agent + Notenkachel in der Ergebnis-Karte
 GRADE_LIFT = 0.05  # Grossbuchstaben in GDI+ optisch mittig (Anteil der Schriftgroesse)
-TRACK = 1.7        # Zeichenabstand der Mono-Ueberschriften (Website: .18em)
+TRACK = 1.3        # Zeichenabstand der Ueberschriften (App: .14em; bis 2.9.0-dev6 Mono mit 1.7)
+SLANT = 0.2        # Kursiv fuer grosse Titel (Kartenname, SIEG) wie Inter Black Italic in der App
+ANIM_IN, ANIM_OUT = 0.17, 0.11   # Einblenden/Ausblenden der Fenster in Sekunden (2.9.0-dev7)
+ANIM_TIMER = 2     # eigener WM_TIMER fuer die Animation (1 = normaler Takt, 33 ms)
+ANIM_DY = 10       # dabei gleiten sie so viele logische Pixel (Tabelle/Agentenauswahl von oben, Karte von unten)
 
 COL = {
     "bg": "#09090b", "tile": "#18181c", "white": "#ffffff", "black": "#000000",
@@ -103,7 +107,8 @@ _RANK_SHORT = {"Platinum": "Plat", "Diamond": "Dia", "Ascendant": "Asc", "Immort
 # Schriftrollen: (Schnitt, Groesse in logischen Pixeln) - Schnitte wie auf der Website:
 # Inter fuer Text, Inter Tight fuer Namen/Raenge/Zahlen, Geist Mono fuer kleine Ueberschriften
 FONTS = {
-    "eyebrow": ("mono", 9.5), "label": ("mono", 8.5), "title": ("display", 16), "name": ("display", 13),
+    # seit 2.9.0-dev7 wie die App: Inter statt Geist Mono fuer Ueberschriften/Labels (keine "Hackerschrift")
+    "eyebrow": ("semibold", 9.5), "label": ("semibold", 8.5), "title": ("display", 16), "name": ("display", 13),
     "tag": ("regular", 11), "sub": ("regular", 11), "rank": ("display", 12.5), "chip": ("semibold", 10.5),
     "big": ("black", 28), "banner": ("black", 23), "grade": ("black", 34), "value": ("display", 15),
     "delta": ("semibold", 9.5), "body": ("regular", 12), "small": ("regular", 10.5), "btn": ("display", 13),
@@ -283,13 +288,23 @@ def _frame_light(ops, x, y, w, h):
     ops.add("unclip")
 
 
-def _frame(ops, x, y, w, h):
+def _frame(ops, x, y, w, h, edge=True):
     """Panel-Grund wie die Karten der Website: Schatten, fast schwarz, Schimmer, feiner Rand, Lichtkante."""
     ops.add("shadow", x, y, w, h, RADIUS, SH - 2, 130)
     ops.add("fill", x, y, w, h, RADIUS, COL["bg"], BG_ALPHA)
     _frame_light(ops, x, y, w, h)
     ops.add("stroke", x, y, w, h, RADIUS, COL["white"], 30, 1.0)
     ops.add("line", x + RADIUS, y + 0.6, x + w - RADIUS, y + 0.6, COL["white"], 40, 1.0)
+    if edge:
+        _edge_line(ops, x + RADIUS, y + h - 1.6, w - 2 * RADIUS, COL["accent"])
+
+
+def _edge_line(ops, x, y, w, color, alpha=170):
+    """Leuchtende Linie, zur Mitte hin kraeftig (wie die Unterkante der Kopfleiste in der App, 2.9.0-dev7)."""
+    half = w / 2.0
+    ops.add("glow", x + w * 0.2, y - 7, w * 0.6, 16, color, 40)
+    ops.add("hgrad", x, y, half, 1.4, 0, color, 0, color, alpha)
+    ops.add("hgrad", x + half, y, half, 1.4, 0, color, alpha, color, 0)
 
 
 def _brand(ops, x, y):
@@ -318,7 +333,7 @@ def _eyebrow(ops, m, x, y, text, color=None, dot=True, align="l", alpha=255):
 
 def _pill(ops, m, x_right, y, text, dot_color=None):
     """Chip wie "v2.5.4 | Fuer VALORANT ..." oben auf der Website, rechtsbuendig."""
-    tw = tracked_width(m, text, "eyebrow", 1.2)
+    tw = tracked_width(m, text, "eyebrow", 1.0)
     w = tw + 22 + (12 if dot_color else 0)
     x = x_right - w
     ops.add("fill", x, y, w, 22, 11, COL["white"], 12)
@@ -328,7 +343,7 @@ def _pill(ops, m, x_right, y, text, dot_color=None):
         ops.add("glow", tx - 5, y + 3, 16, 16, dot_color, 130)
         ops.add("fill", tx, y + 8, 6, 6, 3, dot_color, 255)
         tx += 12
-    ops.add("ttext", tx, y + 1, 20, text, "eyebrow", COL["text2"], 255, 1.2)
+    ops.add("ttext", tx, y + 1, 20, text, "eyebrow", COL["text2"], 255, 1.0)
     return w
 
 
@@ -367,7 +382,9 @@ def _banner(ops, m, ctx, x, y, w, h, img, title, sub, right=None):
     rw = 0
     if right:
         rw = _chip(ops, m, x + w - 12, y + (h - 22) / 2.0, right, COL["accent"], align_right=True, h=22) + 10
+    ops.add("slant", SLANT, y + 23)
     ops.add("text", x + 14, y + 8, w - 28 - rw, 30, upper(title or "—", lang), "banner", COL["text"], 255, "l", False)
+    ops.add("unslant")
     if sub:
         ops.add("ttext", x + 15, y + h - 23, 18, upper(sub, lang), "eyebrow", COL["text2"], 255, TRACK)
 
@@ -972,13 +989,17 @@ def layout_card(m, ctx, res, ask, ui):
         score = res.get("score") or {}
         ty = y0 + 66
         if score.get("place"):
+            inner.add("slant", SLANT, ty + 18)
             inner.add("text", x0 + P, ty, w - 2 * P, 36, title, "big", tcol, 255, "l", False)
+            inner.add("unslant")
         else:
             sc = "%s : %s" % (score.get("ally", "?"), score.get("enemy", "?"))
             sw = m(sc, "big") + 4
             inner.add("glow", x0 + P - 20, ty - 4, m(title, "big") + 40, 44, tcol, 40)
+            inner.add("slant", SLANT, ty + 18)
             inner.add("text", x0 + P, ty, w - 2 * P - sw - 8, 36, title, "big", tcol, 255, "l", False)
             inner.add("text", x0 + w - P - sw, ty, sw, 36, sc, "big", COL["text"], 255, "r", False)
+            inner.add("unslant")
         info = [res.get("map") or ""]
         if score.get("place"):
             info.append(tr(strings, "report_place", n=score["place"], of=score.get("of") or "?"))
@@ -1115,7 +1136,7 @@ def layout_card(m, ctx, res, ask, ui):
         _frame_light(light, x0, y0, w, h)
         light.add("unclip")
         inner.items[light_at:light_at] = light.items
-    _frame(ops, x0, y0, w, h)
+    _frame(ops, x0, y0, w, h, edge=not (frac is not None and res and not ask))   # unten laeuft sonst der Timer-Balken
     ops.items.extend(inner.items)
     if frac is not None and res and not ask:
         ops.add("fill", x0 + RADIUS, y0 + h - 3, (w - 2 * RADIUS) * max(0.0, min(1.0, frac)), 2, 1, COL["accent"], 190)
@@ -1266,6 +1287,7 @@ def _prototypes(user32, gdi32, kernel32, gdip):
     user32.PostMessageW.restype, user32.PostMessageW.argtypes = wintypes.BOOL, [vp, ui, sz, ssz]
     user32.PostQuitMessage.argtypes = [i]
     user32.SetTimer.restype, user32.SetTimer.argtypes = sz, [vp, sz, ui, vp]
+    user32.KillTimer.restype, user32.KillTimer.argtypes = wintypes.BOOL, [vp, sz]
     user32.SetWindowPos.restype, user32.SetWindowPos.argtypes = wintypes.BOOL, [vp, vp, i, i, i, i, ui]
     user32.GetWindowLongW.restype, user32.GetWindowLongW.argtypes = ctypes.c_long, [vp, i]
     user32.SetWindowLongW.restype, user32.SetWindowLongW.argtypes = ctypes.c_long, [vp, i, ctypes.c_long]
@@ -1310,6 +1332,7 @@ def _prototypes(user32, gdi32, kernel32, gdip):
             ("GdipTranslateWorldTransform", [vp, f, f, i]),
             ("GdipResetWorldTransform", [vp]),
             ("GdipSaveGraphics", [vp, P(ui)]),
+            ("GdipDrawImagePointsRect", [vp, vp, P(_POINTF), i, f, f, f, f, i, vp, vp, vp]),
             ("GdipRestoreGraphics", [vp, ui]),
             ("GdipCreateSolidFill", [ctypes.c_uint32, P(vp)]),
             ("GdipCreateLineBrush", [P(_POINTF), P(_POINTF), ctypes.c_uint32, ctypes.c_uint32, i, P(vp)]),
@@ -1413,6 +1436,7 @@ class Gdi:
         self._scaled = {}               # Bilder schon in Zielgroesse (Pfad, Pixel, Ausschnitt) -> Bitmap
         self._shadows = {}              # weicher Schatten je Panelgroesse + Massstab -> (Bitmap, x, y, w, h)
         self._scale = 1.0               # Massstab des laufenden render()
+        self._slants = []               # offene "slant"-Befehle: (Scherung, Zeile)
         self.prof = None                # Test: {Art: Sekunden} je Zeichenbefehl
         self._mcache = {}
         # Zeichensatz selbst setzen (siehe LETTER_SPACING): Schrift-Handle -> (Familie, Groesse, Stil, Familien-Handle)
@@ -1615,6 +1639,48 @@ class Gdi:
         pts = (_POINTF * n)(*[_POINTF(x0 + px, base) for px in xs])
         return self.gdip.GdipDrawDriverString(g, buf, n, font, brush, pts, 1, None) == 0    # 1 = CmapLookup
 
+    def _sheared_text(self, g, it, k, py):
+        """Kursiver Text: normal in ein kleines Bild zeichnen und das Bild als Parallelogramm aufziehen
+        (gleiches Schriftbild wie sonst). Windows-Test 2.9.0-dev7: unter einer gescherten Weltmatrix zeichnet
+        GDI+ keinen Text, und Umriss-Pfade (GdipAddPathString) bleiben bei unseren Schriften leer."""
+        _, x, y, w, h, s, key, color, alpha, align, wrap = it
+        gd, sc = self.gdip, self._scale
+        pad = 8.0
+        bw, bh = int(math.ceil((w + 2 * pad) * sc)), int(math.ceil((h + 2 * pad) * sc))
+        if bw <= 0 or bh <= 0 or bw * bh > 4000000:
+            return False
+        bmp, gg = ctypes.c_void_p(), ctypes.c_void_p()
+        if gd.GdipCreateBitmapFromScan0(bw, bh, 0, PARGB, None, ctypes.byref(bmp)) != 0 or not bmp.value:
+            return False
+        ok = False
+        try:
+            if gd.GdipGetImageGraphicsContext(bmp, ctypes.byref(gg)) != 0 or not gg.value:
+                return False
+            gd.GdipGraphicsClear(gg, ctypes.c_uint32(0))
+            gd.GdipSetSmoothingMode(gg, 4)
+            gd.GdipSetPixelOffsetMode(gg, 4)
+            gd.GdipSetCompositingQuality(gg, 1)
+            gd.GdipSetTextRenderingHint(gg, 4)
+            gd.GdipSetTextContrast(gg, 0)
+            gd.GdipScaleWorldTransform(gg, ctypes.c_float(sc), ctypes.c_float(sc), 0)
+            saved, self._slants = self._slants, []
+            try:
+                self._op(gg, ("text", pad, pad, w, h, s, key, color, alpha, align, wrap), [])
+            finally:
+                self._slants = saved
+            gd.GdipDeleteGraphics(gg)
+            gg = ctypes.c_void_p()
+            x0, y0, x1, y1 = x - pad, y - pad, x + w + pad, y + h + pad
+            pts = (_POINTF * 3)(_POINTF(x0 - k * (y0 - py), y0), _POINTF(x1 - k * (y0 - py), y0),
+                                _POINTF(x0 - k * (y1 - py), y1))
+            ok = gd.GdipDrawImagePointsRect(g, bmp, pts, 3, ctypes.c_float(0), ctypes.c_float(0),
+                                            ctypes.c_float(bw), ctypes.c_float(bh), 2, None, None, None) == 0
+        finally:
+            if gg.value:
+                gd.GdipDeleteGraphics(gg)
+            gd.GdipDisposeImage(bmp)
+        return ok
+
     # ---- Bilder ----
     def image(self, path):
         """Bild einmal laden und als eigene Bitmap behalten - die Datei bleibt so nicht
@@ -1765,6 +1831,16 @@ class Gdi:
             self.gdip.GdipSetTextRenderingHint(g, it[1])
             self.gdip.GdipSetTextContrast(g, it[2])
             return
+        if kind == "slant":
+            # Kursiv: Scherung um die Zeile py (oben nach rechts), gilt fuer Text bis "unslant". NICHT als
+            # Weltmatrix - darunter zeichnet GDI+ Text gar nicht (Windows-Test 2.9.0-dev7: DrawString und
+            # DriverString melden Ok, zu sehen ist nichts). Siehe _sheared_text.
+            self._slants.append((it[1], it[2]))
+            return
+        if kind == "unslant":
+            if self._slants:
+                self._slants.pop()
+            return
         if kind == "fill":
             _, x, y, w, h, r, color, alpha = it
             if w <= 0 or h <= 0:
@@ -1847,7 +1923,10 @@ class Gdi:
             gd.GdipCreateSolidFill(_argb(color, alpha), ctypes.byref(brush))
             fit = None if wrap else self._fit_run(key, s, w)
             drawn = False
-            if fit:
+            if self._slants:
+                k, py = self._slants[-1]
+                drawn = self._sheared_text(g, it, k, py)
+            elif fit:
                 s2, xs, tw = fit
                 x0 = x if align == "l" else (x + (w - tw) / 2.0 if align == "c" else x + w - tw)
                 drawn = self._draw_run(g, key, s2, xs, x0, y, h, brush)
@@ -1950,6 +2029,7 @@ class Gdi:
         gd.GdipSetTextContrast(g, 0)
         gd.GdipScaleWorldTransform(g, ctypes.c_float(scale), ctypes.c_float(scale), 0)
         self._scale = scale
+        self._slants = []
         clips = []
         prof = self.prof
         for it in ops.items:
@@ -2021,6 +2101,11 @@ class OverlayWindow:
         self.pos, self.size, self.visible = (0, 0), (0, 0), False
         self.top_at, self.scale = 0.0, 1.0
         self.clickthrough = clickthrough
+        # Ein-/Ausblenden (2.9.0-dev7): nur Deckkraft + Versatz beim UpdateLayeredWindow, das Bild bleibt dasselbe
+        # (kein Neuzeichnen, kostet im Spiel praktisch nichts). anim = ("in"|"out", Startzeit) oder None.
+        self.anim, self.alpha, self.dy = None, 255, 0
+        self.base = (0, 0)                          # Zielposition ohne Versatz
+        self.slide = 1 if name == "card" else -1    # Karte kommt von unten, alles andere von oben
 
     def set_clickthrough(self, on):
         """League: die ohne Tab eingeblendete Zeile faengt keine Klicks ab (mitten im Kampf), mit Tab schon."""
@@ -2033,7 +2118,9 @@ class OverlayWindow:
 
     def update(self, ops, scale, x, y):
         frame = self.app.gdi.render(ops, scale)
-        blend = _BLENDFUNCTION(0, 0, 255, 1)            # AC_SRC_OVER, AC_SRC_ALPHA
+        self.base = (int(x), int(y))
+        y = int(y) + int(self.dy)
+        blend = _BLENDFUNCTION(0, 0, int(self.alpha), 1)    # AC_SRC_OVER, AC_SRC_ALPHA
         pt, size, src = _POINT(int(x), int(y)), _SIZE(frame["w"], frame["h"]), _POINT(0, 0)
         screen = self.app.gdi.user32.GetDC(None)
         ok = self.app.gdi.user32.UpdateLayeredWindow(self.hwnd, screen, ctypes.byref(pt), ctypes.byref(size),
@@ -2045,7 +2132,47 @@ class OverlayWindow:
         if not ok:
             raise OSError("UpdateLayeredWindow fehlgeschlagen (%s)" % self.name)
 
+    def _blit(self):
+        """Gleiches Bild, neue Deckkraft/Position (fuer die Animation)."""
+        if not self.frame:
+            return
+        x, y = self.base[0], self.base[1] + int(round(self.dy))
+        blend = _BLENDFUNCTION(0, 0, max(0, min(255, int(self.alpha))), 1)
+        pt, size, src = _POINT(x, y), _SIZE(self.frame["w"], self.frame["h"]), _POINT(0, 0)
+        screen = self.app.gdi.user32.GetDC(None)
+        self.app.gdi.user32.UpdateLayeredWindow(self.hwnd, screen, ctypes.byref(pt), ctypes.byref(size),
+                                                self.frame["mem"], ctypes.byref(src), 0, ctypes.byref(blend), 2)
+        self.app.gdi.user32.ReleaseDC(None, screen)
+        self.pos = (x, y)
+
+    def step(self, now):
+        """Einen Animationsschritt rechnen; True, solange noch etwas laeuft."""
+        if not self.anim:
+            return False
+        kind, t0 = self.anim
+        dur = ANIM_IN if kind == "in" else ANIM_OUT
+        t = min(1.0, max(0.0, (now - t0) / dur))
+        e = 1.0 - (1.0 - t) ** 3                    # ease-out
+        d = ANIM_DY * self.scale * self.slide
+        if kind == "in":
+            self.alpha, self.dy = 255 * e, d * (1.0 - e)
+        else:
+            self.alpha, self.dy = 255 * (1.0 - e), d * 0.5 * e
+        if t >= 1.0:
+            self.anim = None
+            if kind == "out":
+                self.app.gdi.user32.ShowWindow(self.hwnd, 0)    # SW_HIDE
+                self.visible = False
+            self.alpha, self.dy = 255, 0
+            if kind == "out":
+                return False
+        self._blit()
+        return self.anim is not None
+
     def move(self, x, y):
+        self.base = (int(x), int(y))
+        if self.anim:
+            return                                  # die Animation setzt die Position selbst
         if (int(x), int(y)) != self.pos:
             self.app.gdi.user32.SetWindowPos(self.hwnd, None, int(x), int(y), 0, 0,
                                              _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE)
@@ -2053,7 +2180,17 @@ class OverlayWindow:
 
     def show(self):
         now = time.time()
+        if self.anim and self.anim[0] == "out":
+            # wieder gebraucht, waehrend es ausblendet (Tab schnell erneut): von der aktuellen Deckkraft zurueck
+            done = 1.0 - self.alpha / 255.0
+            self.anim = ("in", now - ANIM_IN * (1.0 - done ** 0.33))
+            self.app.anim_on()
         if not self.visible:
+            if self.app.animate and self.frame:
+                self.alpha, self.dy = 0, ANIM_DY * self.scale * self.slide
+                self._blit()
+                self.anim = ("in", now)
+                self.app.anim_on()
             self.app.gdi.user32.ShowWindow(self.hwnd, 8)    # SW_SHOWNA
             self.visible = True
         elif now - self.top_at < 2.0:
@@ -2064,9 +2201,17 @@ class OverlayWindow:
         self.top_at = now
 
     def hide(self):
-        if self.visible:
-            self.app.gdi.user32.ShowWindow(self.hwnd, 0)    # SW_HIDE
-            self.visible = False
+        if not self.visible or (self.anim and self.anim[0] == "out"):
+            return
+        if self.app.animate and self.frame:
+            if self.anim:                               # mitten im Einblenden: von dort aus ausblenden
+                self.anim = ("out", time.time() - ANIM_OUT * (1.0 - self.alpha / 255.0))
+            else:
+                self.anim = ("out", time.time())
+            self.app.anim_on()
+            return
+        self.app.gdi.user32.ShowWindow(self.hwnd, 0)    # SW_HIDE
+        self.visible = False
 
 
 class App:
@@ -2089,6 +2234,9 @@ class App:
         # CreateWindowExW schickt schon Nachrichten an _wndproc - bis 2.7.1 fehlten dort self.main/self.errors
         # (AttributeError je Nachricht, "Exception ignored" im CI-Log), jetzt gehen sie an DefWindowProcW
         self.errors, self.main, self.wins = 0, None, {}
+        # Ein-/Ausblenden der Fenster (2.9.0-dev7); cfg "animate": false schaltet es ab
+        self.animate = cfg.get("animate", True) is not False
+        self._anim_timer = False
         self.wins = {"pregame": OverlayWindow(self, "pregame", True),
                      "board": OverlayWindow(self, "board", True),
                      "card": OverlayWindow(self, "card", False),
@@ -2118,6 +2266,30 @@ class App:
         if cfg.get("parentPid"):
             self.parent = k.OpenProcess(0x00100000, False, int(cfg["parentPid"]))     # SYNCHRONIZE
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # nie ueber einen Proxy
+
+    # ---- Animation: eigener Timer (~60 Hz), laeuft nur, solange ein Fenster ein-/ausblendet ----
+    def anim_on(self):
+        if not self._anim_timer and self.main:
+            self.gdi.user32.SetTimer(self.main, ANIM_TIMER, 10, None)
+            self._anim_timer = True
+
+    def anim_tick(self):
+        now, busy = time.time(), False
+        for win in self.wins.values():
+            try:
+                busy = win.step(now) or busy
+            except Exception:
+                # Animation darf nie ein Fenster haengen lassen: sofort Endzustand
+                kind = win.anim[0] if win.anim else None
+                win.anim, win.alpha, win.dy = None, 255, 0
+                if kind == "out":
+                    self.gdi.user32.ShowWindow(win.hwnd, 0)
+                    win.visible = False
+                self.errors += 1
+                _log_error(self.cfg)
+        if not busy and self._anim_timer:
+            self.gdi.user32.KillTimer(self.main, ANIM_TIMER)
+            self._anim_timer = False
 
     # ---- Daten vom Dienst ----
     def poll_loop(self):
@@ -2523,6 +2695,9 @@ class App:
             if msg == WM_APP_QUIT:
                 u.PostQuitMessage(0)
                 return 0
+            if msg == 0x0113 and wparam == ANIM_TIMER:    # WM_TIMER der Animation (~60 Hz, nur solange etwas laeuft)
+                self.anim_tick()
+                return 0
             if msg == 0x0113:                       # WM_TIMER
                 now = time.time()
                 dt = min(1.0, max(0.0, now - self.last_tick))
@@ -2902,8 +3077,19 @@ def smoke_test(state_path, out_dir):
     app.refresh()
     show_ms = (time.perf_counter() - t1) * 1000
     shown_on_key = bwin.visible
+    # Einblenden (2.9.0-dev7): laeuft, ist nach ANIM_IN fertig und deckend
+    anim = {"startedIn": bool(bwin.anim and bwin.anim[0] == "in"), "alphaStart": round(bwin.alpha)}
+    pump(0.05)
+    anim["alphaMid"] = round(bwin.alpha)
+    app.gdi.screenshot(os.path.join(out_dir, "desktop-anim-in.png"))
+    pump(ANIM_IN + 0.25)
+    anim["alphaEnd"], anim["doneIn"], anim["dyEnd"] = round(bwin.alpha), bwin.anim is None, bwin.dy
     app.key_sim = False
     app.refresh()
+    anim["startedOut"] = bool(bwin.anim and bwin.anim[0] == "out") and bwin.visible
+    pump(ANIM_OUT + 0.25)
+    anim["timerStopped"] = not app._anim_timer
+    report["anim"] = anim
     gdi2 = Gdi(st.get("lang"))                               # frisch: Bilder noch nicht geladen
     ctx2 = {"strings": st.get("strings") or {}, "lang": st.get("lang"), "preview": False}
     times = {}
@@ -2937,7 +3123,9 @@ def smoke_test(state_path, out_dir):
           and want_action in actions
           and (not st.get("lol") or any(a.get("action") == "lolspell" for a in actions))
           and (not st.get("lol") or _drag_ok(report))
-          and bt["hiddenAfterRelease"] and bt["prepainted"] and bt["shownOnKey"] and bt["hiddenAgain"])
+          and bt["hiddenAfterRelease"] and bt["prepainted"] and bt["shownOnKey"] and bt["hiddenAgain"]
+          and report["anim"]["startedIn"] and report["anim"]["alphaEnd"] == 255 and report["anim"]["doneIn"]
+          and report["anim"]["startedOut"] and report["anim"]["timerStopped"])
     return 0 if ok else 2
 
 
