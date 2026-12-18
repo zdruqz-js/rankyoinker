@@ -356,11 +356,15 @@ body.lol-mode:has(#lolStatusOverlay.open) #lolTabs{opacity:0; pointer-events:non
 .set-main{position:relative; z-index:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:26px 30px 30px; scrollbar-width:thin;}
 .set-sec{display:none;}
 .set-sec.active{display:block;}
-.set-sec.active .set-head{animation:setIn .45s var(--ease) both;}
-.set-sec.active > :not(.set-head){animation:setIn .5s var(--ease) both; animation-delay:.05s;}
-.set-sec.active > :nth-child(3){animation-delay:.09s;}
-.set-sec.active > :nth-child(4){animation-delay:.13s;}
-@keyframes setIn{from{opacity:0; transform:translateY(10px);}}
+/* Bereichswechsel (2.9.0-dev6): der ganze Bereich gleitet als Einheit aus der Richtung des Klicks herein, der alte
+   blendet gleichzeitig kurz in die Gegenrichtung aus (showSetSec setzt --sd = 1 nach unten / -1 nach oben). */
+.set-sec.entering{animation:setIn .4s cubic-bezier(.22,1,.36,1) .07s both;}
+.set-sec.leaving{display:block; position:absolute; margin:0 !important; overflow:hidden; pointer-events:none;
+  animation:setOut .14s cubic-bezier(.4,0,1,1) forwards;}
+@keyframes setIn{from{opacity:0; transform:translateY(calc(var(--sd, 1) * 16px));}}
+@keyframes setOut{to{opacity:0; transform:translateY(calc(var(--sd, 1) * -10px));}}
+@media (prefers-reduced-motion: reduce){ .set-sec.entering{animation-name:setFade;} .set-sec.leaving{display:none;} }
+@keyframes setFade{from{opacity:0;}}
 .set-head{margin:0 48px 20px 2px;}
 .set-head h4{font-size:24px; font-weight:750; letter-spacing:-.03em;}
 .set-head p{margin:5px 0 0; font-size:13.5px; line-height:1.5; color:var(--text-2);}
@@ -480,6 +484,8 @@ button.set-row:focus-visible, a.set-row:focus-visible{outline:2px solid var(--ac
   .set-nav-pill{top:2px; height:40px; border-radius:999px;}
   .set-rail-foot{display:none;}
   .set-main{padding:20px 16px calc(28px + env(safe-area-inset-bottom));}
+  @keyframes setIn{from{opacity:0; transform:translateX(calc(var(--sd, 1) * 22px));}}
+  @keyframes setOut{to{opacity:0; transform:translateX(calc(var(--sd, 1) * -14px));}}
   .set-head{margin:0 0 16px 2px;}
   .set-head h4{font-size:21px;}
   .set-row, .set-group .lol-toggle.set-toggle{gap:12px; padding:12px 14px;}
@@ -3411,26 +3417,38 @@ html .shop-card.tilt.tilt{transform:perspective(1000px) rotateX(var(--rx,0deg)) 
 .status-card > *{position:relative; z-index:1;}
 .status-pill{border-color:var(--glass-line); background:rgba(255,255,255,.03);}
 
-/* ---------- Einstellungen: Navigation oben statt links (keine Seitenleiste) ---------- */
+/* ---------- Einstellungen: Seitenleiste links (2.9.0-dev6, Nutzer: „oben sieht man nicht alles … links die sidebar …
+   moderner“ - die Navigation oben schnitt ab 6 Bereichen Verbinden/Info ab) ---------- */
 @media (min-width:861px){
-  .sidebar{width:min(960px, calc(100vw - 48px)); height:min(700px, calc(100vh - 48px));
-    grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); border-radius:28px;}
+  .sidebar{width:min(1000px, calc(100vw - 48px)); height:min(700px, calc(100vh - 48px));
+    grid-template-columns:248px minmax(0, 1fr); border-radius:28px;}
   .sidebar::after{display:none;}
-  .set-rail{flex-direction:row; align-items:center; gap:22px; padding:16px 72px 14px 20px; border-right:0; border-bottom:1px solid var(--line);
-    background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01));}
-  .set-brand{padding:0; flex:none;}
-  .set-brand .eyebrow{display:none;}
-  .set-brand h3{font-size:17px; margin:0;}
-  .set-logo{width:36px; height:36px; border-radius:11px;}
-  .set-nav{flex:1; min-width:0; flex-direction:row; gap:2px; padding:2px; overflow-x:auto; scrollbar-width:none;}
+  .set-rail{gap:0; padding:18px 12px 14px; border-right:1px solid var(--glass-line);
+    background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012) 55%, rgba(255,255,255,.005));}
+  .set-brand{gap:11px; padding:4px 8px 16px; margin-bottom:12px; border-bottom:1px solid var(--line);}
+  .set-brand .eyebrow{display:block; font-size:9.5px; letter-spacing:.16em;}
+  .set-brand h3{font-size:17px; margin:1px 0 0;}
+  .set-logo{width:38px; height:38px; border-radius:12px;}
+  .set-nav{flex:1; min-height:0; gap:2px; margin:0 -4px; padding:2px 4px; overflow-y:auto; scrollbar-width:none;}
   .set-nav::-webkit-scrollbar{display:none;}
-  .set-nav-btn{flex:none; height:40px; padding:0 13px 0 6px; border-radius:999px; font-size:13px; gap:8px;}
-  .set-nav-btn .sn-ic{width:28px; height:28px; border-radius:50%;}
-  .set-nav-pill{top:2px; height:40px; border-radius:999px;}
-  .set-rail-foot{display:none;}
+  .set-nav-btn{flex:none; height:42px; padding:0 12px 0 7px; gap:11px; border-radius:12px; font-size:13.5px;
+    transition:color .2s ease, background .2s ease;}
+  .set-nav-btn > span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; transition:transform .35s cubic-bezier(.22,1,.36,1);}
+  .set-nav-btn:hover:not(.active){background:rgba(255,255,255,.035);}
+  .set-nav-btn.active > span:last-child{transform:translateX(2px);}
+  .set-nav-btn .sn-ic{width:28px; height:28px; border-radius:9px; background:transparent; border-color:transparent;}
+  .set-nav-btn.active .sn-ic{color:var(--accent); background:rgba(var(--accent-rgb),.13); border-color:rgba(var(--accent-rgb),.26); box-shadow:none;}
+  .set-nav-pill{left:4px; top:2px; width:calc(100% - 8px); height:42px; border-radius:12px;
+    background:linear-gradient(90deg, rgba(var(--accent-rgb),.15), rgba(var(--accent-rgb),.045) 65%, rgba(255,255,255,.02));
+    border:1px solid rgba(var(--accent-rgb),.2); box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+    transition:transform .42s cubic-bezier(.22,1,.36,1), opacity .3s ease;}
+  .set-nav-pill::before{content:""; position:absolute; left:-1px; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0;
+    background:var(--accent); box-shadow:0 0 12px rgba(var(--accent-rgb),.85);}
+  .set-rail-foot{display:block; margin-top:10px; padding:12px 8px 0; border-top:1px solid var(--line);
+    font:600 11px var(--font-body); letter-spacing:.02em; color:var(--text-4);}
   .set-close{top:16px; right:16px;}
-  .set-main{padding:28px clamp(24px, 5vw, 64px) 36px;}
-  .set-main > *{max-width:760px; margin-left:auto; margin-right:auto;}
+  .set-main{padding:30px clamp(26px, 4vw, 48px) 36px;}
+  .set-main > *{max-width:720px;}
 }
 .set-group{border-color:var(--glass-line);}
 
@@ -4944,14 +4962,51 @@ html.perf .ctr-out{animation:none;}
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    if(changed){
-      sidebar.querySelectorAll('.set-sec').forEach(sec => sec.classList.toggle('active', sec.getAttribute('data-sec') === name));
-      document.getElementById('setMain').scrollTop = 0;
-    }
+    if(changed) swapSetSec(name);
     if(fromClick){ try{ localStorage.setItem(SET_SEC_KEY, name); }catch(e){} }
     moveSetPill();
   }
+  // 2.9.0-dev6: Wechsel als Einheit - neuer Bereich gleitet aus der Klickrichtung herein (--sd), der alte blendet
+  // gleichzeitig an Ort und Stelle aus (kurz absolut, damit der neue sofort oben steht). Perf-Modus: sofort.
+  let setLeaveT = 0;
+  function swapSetSec(name){
+    const main = document.getElementById('setMain');
+    const secs = [...sidebar.querySelectorAll('.set-sec')];
+    const prev = secs.find(s => s.classList.contains('active'));
+    const next = secs.find(s => s.getAttribute('data-sec') === name);
+    clearTimeout(setLeaveT);
+    secs.forEach(s => { if(s.classList.contains('leaving')){ s.classList.remove('leaving'); s.style.top = s.style.left = s.style.width = s.style.height = ''; } });
+    const animate = !!(prev && next && prev !== next && sidebar.classList.contains('open')
+      && !document.documentElement.classList.contains('perf'));
+    if(animate){
+      const order = [...sidebar.querySelectorAll('.set-nav-btn')].map(b => b.getAttribute('data-sec'));
+      main.style.setProperty('--sd', order.indexOf(name) < order.indexOf(prev.getAttribute('data-sec')) ? -1 : 1);
+      const top = prev.offsetTop - main.scrollTop;
+      prev.style.top = top + 'px';
+      prev.style.left = prev.offsetLeft + 'px';
+      prev.style.width = prev.offsetWidth + 'px';
+      prev.style.height = Math.max(0, main.clientHeight - top) + 'px';
+      prev.classList.add('leaving');
+      setLeaveT = setTimeout(() => { prev.classList.remove('leaving'); prev.style.top = prev.style.left = prev.style.width = prev.style.height = ''; }, 200);
+    }
+    secs.forEach(s => { s.classList.toggle('active', s === next); if(s !== next) s.classList.remove('entering'); });
+    main.scrollTop = 0;
+    if(next && animate){ next.classList.remove('entering'); void next.offsetWidth; next.classList.add('entering'); }
+  }
   sidebar.querySelectorAll('.set-nav-btn').forEach(b => b.addEventListener('click', () => showSetSec(b.getAttribute('data-sec'), true)));
+  // Pfeiltasten in der Navigation (oben/unten am PC, links/rechts am Handy), Pos1/Ende
+  document.getElementById('setNav').addEventListener('keydown', e => {
+    const keys = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: -99, End: 99};
+    if(!(e.key in keys)) return;
+    const btns = [...sidebar.querySelectorAll('.set-nav-btn')].filter(b => !b.hidden);
+    let i = btns.findIndex(b => b.getAttribute('data-sec') === setSec);
+    i = Math.max(0, Math.min(btns.length - 1, i + keys[e.key]));
+    e.preventDefault();
+    if(btns[i].getAttribute('data-sec') === setSec) return;
+    btns[i].focus();
+    showSetSec(btns[i].getAttribute('data-sec'), true);
+    if(window.rySfx) window.rySfx('tab');
+  });
   function openSidebar(){
     sidebar.classList.add('open'); sidebarOverlay.classList.add('open');
     showSetSec(setSec);
@@ -14145,7 +14200,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0-dev5";
+const CURRENT_VERSION = "2.9.0-dev6";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
