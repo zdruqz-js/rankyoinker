@@ -3653,14 +3653,14 @@ html.perf .egg-warp, html.perf .egg-conf{display:none;}
 .skin-col.ident{gap:10px;}
 .ident-blk{display:flex; flex-direction:column; gap:10px; min-width:0;}
 .ident-card{flex:1 1 auto;}
-.pc-art{position:relative; flex:1 1 auto; min-height:300px; border-radius:14px; overflow:hidden; border:1px solid var(--line-2);
+.skc-art{position:relative; flex:1 1 auto; min-height:300px; border-radius:14px; overflow:hidden; border:1px solid var(--line-2);
   background:#0c0d12 center/cover no-repeat; box-shadow:0 24px 50px -28px rgba(0,0,0,.9);
   animation:cardIn .7s var(--ease) both; animation-delay:.25s;}
-.pc-art::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 22%, transparent 68%, rgba(0,0,0,.75));}
-.pc-art.empty{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));}
-.pc-lvl{position:absolute; z-index:1; top:10px; left:50%; transform:translateX(-50%); padding:3px 11px; border-radius:7px;
+.skc-art::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 22%, transparent 68%, rgba(0,0,0,.75));}
+.skc-art.empty{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));}
+.skc-lvl{position:absolute; z-index:1; top:10px; left:50%; transform:translateX(-50%); padding:3px 11px; border-radius:7px;
   font-weight:700; font-size:12px; font-variant-numeric:tabular-nums; color:#fff; background:rgba(10,11,16,.75); border:1px solid rgba(255,255,255,.55);}
-.pc-title{position:absolute; z-index:1; left:10px; right:10px; bottom:14px; text-align:center; font-weight:700; font-size:13px;
+.skc-title{position:absolute; z-index:1; left:10px; right:10px; bottom:14px; text-align:center; font-weight:700; font-size:13px;
   color:#f3d28a; text-shadow:0 2px 8px rgba(0,0,0,.8);}
 .spray-wheel{position:relative; width:178px; aspect-ratio:1; margin:4px auto 0; border-radius:50%;
   border:1px solid var(--line-2); background:radial-gradient(circle, rgba(255,255,255,.05) 0 30%, rgba(255,255,255,.02) 31% 100%);}
@@ -3678,7 +3678,7 @@ html.perf .egg-warp, html.perf .egg-conf{display:none;}
 @media (max-width:1280px){
   .skin-cols{grid-template-columns:repeat(4, minmax(0, 1fr));}
   .skin-col.ident{grid-column:1 / -1; flex-direction:row; justify-content:center; align-items:flex-start; gap:48px; margin-top:8px;}
-  .ident-card{flex:0 0 200px;} .pc-art{flex:none; height:320px; min-height:0;}
+  .ident-card{flex:0 0 200px;} .skc-art{flex:none; height:320px; min-height:0;}
 }
 @media (max-width:900px){
   .skin-cols, .skin-cols.no-ident{grid-template-columns:repeat(2, minmax(0, 1fr));}
@@ -3687,10 +3687,15 @@ html.perf .egg-warp, html.perf .egg-conf{display:none;}
   .skin-cols{gap:10px;}
   .skin-col .gun-card{min-height:100px;}
   .skin-col.ident{gap:16px;}
-  .ident-card{flex:0 0 132px;} .pc-art{height:214px;}
+  .ident-card{flex:0 0 132px;} .skc-art{height:214px;}
   .spray-wheel{width:150px;}
 }
-html.perf .pc-art{animation:none;}
+html.perf .skc-art{animation:none;}
+
+/* Skin-Auswahl: Seltenheitsfarbe als weicher Schein + Kante (2.9.0-dev9, sortiert nach Stufe) */
+.skin-opt.tiered{background:radial-gradient(90% 80% at 50% 0%, color-mix(in srgb, var(--tier) 18%, transparent), transparent 72%), rgba(255,255,255,.03);
+  box-shadow:inset 0 -2px 0 color-mix(in srgb, var(--tier) 60%, transparent);}
+.skin-opt.tiered.on{box-shadow:0 0 0 1px var(--accent), inset 0 -2px 0 color-mix(in srgb, var(--tier) 60%, transparent), 0 16px 34px -20px rgba(var(--accent-rgb),.8);}
 
 /* Performance-Modus: Arena aus (Bewegung stoppt der Block darunter ohnehin) */
 html.perf .arena, html.perf #arenaFx, html.perf .pcard::after, html.perf .mh-inner::before{display:none;}
@@ -10508,6 +10513,9 @@ html.perf .ctr-out{animation:none;}
   const ownedBadge = `<span class="owned-badge">${svgIcon('check', 9)}${t('shop_owned_badge')}</span>`;
 
   const STANDARD_THEME = '5a629df4-4765-0214-bd40-fbb96542941f';
+  // Seltenheitsstufen (valorant-api /v1/contenttiers, Feld "rank") - fest, damit die Sortierung nicht auf den Abruf wartet
+  const SKIN_TIER_RANK = {'411e4a55-4e59-7757-41f0-86a53f101bb5': 4, 'e046854e-406c-37f4-6607-19a9ba8426fc': 3,
+    '60bca009-4182-7998-dee7-b8a2558dc369': 2, '0cebb8be-46d7-c12a-d306-e9907bfc5a25': 1, '12683d76-48d7-84a3-4e09-6985794f0445': 0};
   // Für eine Waffe: alle besessenen Skins, jeweils in der höchsten freigeschalteten Stufe
   function ownedSkinsFor(weaponUuid){
     const w = weaponsData && weaponsData[String(weaponUuid).toLowerCase()];
@@ -10529,7 +10537,10 @@ html.perf .ctr-out{animation:none;}
         i === 0 || entOwned.chromas.has(String(c.uuid).toLowerCase()));
       out.push({skin: s, level: best, chromas: chromas, standard: isStandard});
     });
-    out.sort((a, b) => (a.standard ? 0 : 1) - (b.standard ? 0 : 1)
+    // 2.9.0-dev9 (Nutzerwunsch): gekaufte, hochwertige Skins oben - Ultra (gold) > Exclusive > Premium >
+    // Deluxe > Select, danach Skins ohne Stufe (Battlepass, Gratis), Standard ganz unten; gleiche Stufe nach Namen.
+    const rank = x => x.standard ? -2 : (SKIN_TIER_RANK[String(x.skin.contentTierUuid || '').toLowerCase()] ?? -1);
+    out.sort((a, b) => rank(b) - rank(a)
       || a.skin.displayName.localeCompare(b.skin.displayName, 'de'));
     return out;
   }
@@ -10676,14 +10687,18 @@ html.perf .ctr-out{animation:none;}
     const card = String(id.PlayerCardID || '').toLowerCase();
     const title = cosm(id.PlayerTitleID);
     const lvl = !id.HideAccountLevel && id.AccountLevel ? id.AccountLevel : null;
-    const sprays = (j.Sprays || []).map(s => cosm(s.SprayLevelID) || cosm(s.SprayID))
+    // Riot: Sprays (und Flex-Items) stehen inzwischen unter Expressions.AESSelections, ältere Antworten
+    // haben noch die Liste Sprays - im echten Loadout am PC gesehen (2.9.0-dev8 zeigte ein leeres Rad)
+    const aes = (j.Expressions && Array.isArray(j.Expressions.AESSelections)) ? j.Expressions.AESSelections : [];
+    const sprays = (aes.length ? aes.map(s => cosm(s.AssetID))
+                               : (j.Sprays || []).map(s => cosm(s.SprayLevelID) || cosm(s.SprayID)))
       .filter(s => s && s.icon).slice(0, 4);
     const pos = ['n', 'e', 's', 'w'];
     return `<div class="skin-col ident">
       <div class="ident-blk ident-card"><div class="skin-cat">${t('skins_cat_card')}</div>
-        <div class="pc-art${card ? '' : ' empty'}" ${card ? `style="background-image:url('https://media.valorant-api.com/playercards/${esc(card)}/largeart.png')"` : ''}>
-          ${lvl ? `<span class="pc-lvl">${esc(lvl)}</span>` : ''}
-          ${title && title.name ? `<span class="pc-title">${esc(title.name)}</span>` : ''}
+        <div class="skc-art${card ? '' : ' empty'}" ${card ? `style="background-image:url('https://media.valorant-api.com/playercards/${esc(card)}/largeart.png')"` : ''}>
+          ${lvl ? `<span class="skc-lvl">${esc(lvl)}</span>` : ''}
+          ${title && title.name ? `<span class="skc-title">${esc(title.name)}</span>` : ''}
         </div></div>
       <div class="ident-blk ident-sprays"><div class="skin-cat">${t('sprays_label')}</div>
         <div class="spray-wheel">${sprays.map((s, i) => `<img class="sw-${pos[i]}" src="${esc(s.icon)}" alt="" loading="lazy" data-tip="${esc(s.name || '')}">`).join('')}<i class="sw-hub"></i></div>
@@ -10868,7 +10883,8 @@ html.perf .ctr-out{animation:none;}
       const img = (x.standard && (weaponsData[String(pickGunId).toLowerCase()] || {}).icon) || x.skin.displayIcon || x.level.displayIcon
         || (x.skin.chromas && x.skin.chromas[0] && x.skin.chromas[0].fullRender);
       // Standard-Skins haben oft gar kein Bild — dann Platzhalter statt kaputtem Symbol
-      return `<div class="skin-opt ${on ? 'on' : ''}" data-skin="${esc(x.skin.uuid)}">
+      const tc = !x.standard && contentTiers[String(x.skin.contentTierUuid || '').toLowerCase()];
+      return `<div class="skin-opt ${on ? 'on' : ''}${tc ? ' tiered' : ''}" data-skin="${esc(x.skin.uuid)}"${tc ? ` style="--tier:${esc(tc.color)}"` : ''}>
         <div class="si">${img
           ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${t('shop_no_image')}'}))">`
           : `<span class="noimg">${t('shop_no_image')}</span>`}</div>
@@ -10947,8 +10963,8 @@ html.perf .ctr-out{animation:none;}
     if(currencyMap && bundleMap && itemMap) return Promise.resolve();
     const g = u => fetch('https://valorant-api.com/v1/' + u).then(r => r.json()).catch(() => null);
     return Promise.all([g('currencies'), g('bundles'), g('buddies'), g('sprays'),
-                        g('playercards'), g('playertitles')])
-      .then(([cu, bu, bd, sp, pc, pt]) => {
+                        g('playercards'), g('playertitles'), g('flex')])
+      .then(([cu, bu, bd, sp, pc, pt, fx]) => {
         currencyMap = {}; bundleMap = {}; itemMap = {};
         ((cu && cu.data) || []).forEach(c => { currencyMap[String(c.uuid).toLowerCase()] = {name: c.displayName, icon: c.displayIcon}; });
         ((bu && bu.data) || []).forEach(b => {
@@ -10966,6 +10982,7 @@ html.perf .ctr-out{animation:none;}
         });
         ((pc && pc.data) || []).forEach(c => { itemMap[String(c.uuid).toLowerCase()] = {name: c.displayName, icon: c.displayIcon || c.smallArt}; });
         ((pt && pt.data) || []).forEach(t => { itemMap[String(t.uuid).toLowerCase()] = {name: t.titleText || t.displayName, icon: null}; });
+        ((fx && fx.data) || []).forEach(f => { itemMap[String(f.uuid).toLowerCase()] = {name: f.displayName, icon: f.displayIcon}; });
       })
       .catch(() => { currencyMap = currencyMap || {}; bundleMap = bundleMap || {}; itemMap = itemMap || {}; });
   }
@@ -14429,7 +14446,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0-dev8";
+const CURRENT_VERSION = "2.9.0-dev9";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)

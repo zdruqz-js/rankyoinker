@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.0-dev8"
+APP_VERSION = "2.9.0-dev9"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -5162,6 +5162,10 @@ def put_loadout(body):
         "Identity": current.get("Identity") or body.get("Identity") or {},
         "Incognito": bool(current.get("Incognito", body.get("Incognito"))),
     }
+    # 2.9.0-dev9: Sprays/Flex stehen bei Riot inzwischen unter Expressions.AESSelections - unveraendert
+    # mitschicken (wie der Riot Client), sonst koennte ein Skin-Wechsel die Ausdruecke zuruecksetzen
+    if isinstance(current.get("Expressions"), dict):
+        payload["Expressions"] = current["Expressions"]
     status, j = riot_put("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"],
                          json.dumps(payload))
     if status in (200, 204):
