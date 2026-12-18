@@ -697,7 +697,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.0-dev9"
+APP_VERSION = "2.9.0-dev10"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -5130,10 +5130,12 @@ def get_loadout(cached=False):
     auth = get_auth()
     ts, old = acct_cached(auth["puuid"], "loadout")
     if cached and old:
-        return dict(old, ok=True, cached=True, age=int(time.time() - ts))
+        return dict(old, ok=True, cached=True, age=int(time.time() - ts),
+                    accountLevel=(_own_level_cache.get(auth["puuid"]) or (0, None))[1])
     status, j = riot_get("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"])
     if (status != 200 or not j) and old:
-        return dict(old, ok=True, stale=True, age=int(time.time() - ts))   # Riot zickt -> letzter Stand
+        return dict(old, ok=True, stale=True, age=int(time.time() - ts),   # Riot zickt -> letzter Stand
+                    accountLevel=(_own_level_cache.get(auth["puuid"]) or (0, None))[1])
     if status != 200 or not j:
         # Riot schickt bei einer Ablehnung meist einen JSON-Body mit
         # errorCode/message mit - der wurde bisher verworfen, sodass ein
@@ -5146,26 +5148,51 @@ def get_loadout(cached=False):
             msg += " " + str(detail)
         return {"ok": False, "error": msg}
     acct_store(auth["puuid"], "loadout", j)
-    return dict(j, ok=True)
+    return dict(j, ok=True, accountLevel=_own_account_level(auth["puuid"]))
+
+
+_own_level_cache = {}
+
+
+def _own_account_level(puuid):
+    """Eigenes Kontolevel fuer die Spielerkarte im Skins-Reiter (Identity.AccountLevel liefert Riot seit 2026 als 0,
+    am PC gesehen). pd /account-xp, hoechstens alle 15 Min. je Konto, Fehler = None."""
+    hit = _own_level_cache.get(puuid)
+    if hit and time.time() - hit[0] < 900:
+        return hit[1]
+    lvl = None
+    try:
+        status, j = riot_get("pd", "/account-xp/v1/players/%s" % puuid)
+        if status == 200 and isinstance(j, dict):
+            lvl = ((j.get("Progress") or {}).get("Level")) or None
+    except Exception:
+        lvl = None
+    _own_level_cache[puuid] = (time.time(), lvl)
+    return lvl
+
+
+# Felder des Loadouts, die ein Skin-Wechsel/Preset nie anfasst - immer aus dem AKTUELLEN Loadout (bzw. der Seite)
+# mitschicken. 2.9.0-dev10: Riot fuehrt Sprays/Flex seit 2026 unter "ActiveExpressions" (Liste {TypeID, AssetID},
+# Reihenfolge = Platz im Rad) - "Sprays" gibt es nicht mehr. Bis dev9 ging das Feld beim PUT nicht mit, und ein
+# Skin-Wechsel ueber die App leerte die Sprays (am PC des Nutzers gesehen: ActiveExpressions null).
+_LOADOUT_KEEP = ("ActiveExpressions", "DynamicOptions", "Expressions", "Sprays", "Identity", "Incognito")
 
 
 def put_loadout(body):
     auth = get_auth()
     if not isinstance(body, dict) or not body.get("Guns"):
         return {"ok": False, "error": "Ungueltiges Loadout."}
-    # Sprays/Identität immer aus dem AKTUELLEN Loadout übernehmen, damit ein
-    # Preset sie nicht überschreibt — auch nicht aus alten Preset-Dateien.
-    current = riot_get("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"])[1] or {}
-    payload = {
-        "Guns": body.get("Guns") or [],
-        "Sprays": current.get("Sprays") or body.get("Sprays") or [],
-        "Identity": current.get("Identity") or body.get("Identity") or {},
-        "Incognito": bool(current.get("Incognito", body.get("Incognito"))),
-    }
-    # 2.9.0-dev9: Sprays/Flex stehen bei Riot inzwischen unter Expressions.AESSelections - unveraendert
-    # mitschicken (wie der Riot Client), sonst koennte ein Skin-Wechsel die Ausdruecke zuruecksetzen
-    if isinstance(current.get("Expressions"), dict):
-        payload["Expressions"] = current["Expressions"]
+    status0, current = riot_get("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"])
+    if status0 != 200 or not isinstance(current, dict) or not current.get("Guns"):
+        # Ohne den aktuellen Stand nichts schreiben - sonst koennten Sprays/Karte verloren gehen
+        return {"ok": False, "error": "Riot antwortet gerade nicht (Status %s) - bitte gleich noch einmal." % status0}
+    payload = {"Guns": body.get("Guns") or []}
+    for k in _LOADOUT_KEEP:
+        if current.get(k) is not None:
+            payload[k] = current[k]
+        elif k in ("Identity", "Incognito") and body.get(k) is not None:
+            payload[k] = body[k]
+    payload["Incognito"] = bool(payload.get("Incognito", False))
     status, j = riot_put("pd", "/personalization/v3/players/%s/playerloadout" % auth["puuid"],
                          json.dumps(payload))
     if status in (200, 204):
