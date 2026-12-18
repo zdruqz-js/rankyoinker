@@ -9,8 +9,6 @@
      und Blur kurz an. Das Tag trägt eine id, weil demo-dev-src/build.sh den Demo-Mock vor das
      erste Skript-Tag ohne Attribute setzt - der Mock gehört vor das App-Skript, nicht hierher. -->
 <script id="perfBoot">try{if(localStorage.getItem('ry_perf')==='1')document.documentElement.classList.add('perf');}catch(e){}
-/* Design (2.9.0-dev4): "classic" = Look vor 2.9.0, Arena-Stylesheet wird dann abgeschaltet (designBoot) */
-try{if(localStorage.getItem('ry_design')==='classic')document.documentElement.setAttribute('data-design','classic');}catch(e){}
 /* Akzentfarbe (2.8.0): Standard #ff4655 = Stylesheet, sonst alle --accent*-Werte aus einer Farbe */
 window.RY_ACCENT_DEFAULT='#ff4655';
 window.ryAccent=function(h){var st=document.documentElement.style,K=['--accent','--brand','--accent-rgb','--accent-2','--accent-hi','--accent-btn','--grad-accent','--accent-ink'];
@@ -449,15 +447,7 @@ button.set-row:focus-visible, a.set-row:focus-visible{outline:2px solid var(--ac
 .look-prev.lite .lp-card{background:#1d1d21; border:1px solid rgba(255,255,255,.08);}
 .look-prev.lite .lp-card b{background:var(--accent);}
 .look-prev.lite .lp-card em{background:rgba(255,255,255,.14);}
-/* Design-Wahl (2.9.0-dev4): Vorschau „Arena“ = Gitterboden in Akzentfarbe */
-.look-prev.lp-arena{background:linear-gradient(180deg, #08080b 0%, #0c0c10 100%);}
-.look-prev.lp-arena::before{content:""; position:absolute; left:-40%; right:-40%; bottom:-30%; height:80%; transform:perspective(140px) rotateX(58deg);
-  background-image:linear-gradient(rgba(var(--accent-rgb),.6) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--accent-rgb),.6) 1px, transparent 1px);
-  background-size:18px 18px; -webkit-mask-image:linear-gradient(0deg, #000, transparent 85%); mask-image:linear-gradient(0deg, #000, transparent 85%);}
-.look-prev.lp-arena .lp-card{z-index:1; background:rgba(14,14,18,.92); border:1px solid rgba(255,255,255,.12); border-radius:12px; transform:perspective(300px) rotateY(-8deg);}
-.look-prev.lp-arena .lp-card b{background:var(--grad-accent);}
-.look-prev.lp-arena .lp-card em{background:rgba(255,255,255,.2);}
-html[data-design="classic"] .arena, html[data-design="classic"] #arenaFx{display:none;}
+
 @keyframes lpFloat{0%,100%{transform:translateY(0);} 50%{transform:translateY(-4px);}}
 @keyframes lpTwinkle{0%,100%{opacity:.25; transform:scale(.7);} 50%{opacity:1; transform:scale(1.2);}}
 
@@ -3291,9 +3281,6 @@ html:is([lang="ja"], [lang="ko"]) :is(.brand-word > span:first-child, .page-head
   .cfx-info{display:none;}
 }
 
-</style>
-<!-- Design „Arena“ als eigenes Stylesheet: Einstellungen → Darstellung → Design schaltet es per media="not all" ab (2.9.0-dev4) -->
-<style id="arenaStyle">
 /* ================= Design „Arena“ (2.9.0-dev2) =================
    Nutzerwunsch 2026-12-18: „revolutioniere die App vom Design her, von Animationen … keine nav sidebar links
    oder rechts“. Liegt als Ebene über allem davor (gleiche Klassen/IDs, Logik unverändert). Bausteine:
@@ -3321,30 +3308,13 @@ html[data-amb="loss"]{--amb-l:#ff6b7a; --amb-r:#ff6b7a;}
 html[data-amb="lol"]{--amb-l:#c8aa6e; --amb-r:#0ac8b9;}
 html[data-amb="idle"]{--amb-l:var(--accent); --amb-r:color-mix(in srgb, var(--accent) 55%, #6b5cff);}
 
-/* ---------- Hintergrund-Arena ---------- */
+/* ---------- Hintergrund: wie vor 2.9.0 (Sterne), nur Sternschnuppen kommen dazu (dev5: Gitterboden auf Nutzerwunsch entfernt) ---------- */
 .arena{position:fixed; inset:0; z-index:-3; pointer-events:none; overflow:hidden; perspective:520px; perspective-origin:50% 0%;}
-.arena-floor{position:absolute; left:-60%; right:-60%; bottom:-6vh; height:78vh; transform-origin:50% 100%; transform:rotateX(76deg);
-  overflow:hidden; opacity:.34;
-  -webkit-mask-image:linear-gradient(0deg, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%); mask-image:linear-gradient(0deg, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%);}
-.arena-grid{position:absolute; left:0; right:0; top:-72px; bottom:0; will-change:transform;
-  background:linear-gradient(90deg, var(--amb-l) 20%, color-mix(in srgb, var(--amb-l) 50%, var(--amb-r)) 50%, var(--amb-r) 80%);
-  -webkit-mask-image:linear-gradient(rgba(0,0,0,.9) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(0,0,0,.9) 1.5px, transparent 1.5px);
-  -webkit-mask-size:72px 72px; mask-image:linear-gradient(rgba(0,0,0,.9) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(0,0,0,.9) 1.5px, transparent 1.5px); mask-size:72px 72px;
-  animation:arenaRun 5.5s linear infinite;}
-@keyframes arenaRun{to{transform:translateY(72px);}}
-/* weicher Bodenschein (eine Kante, kein Lichtfleck) */
-.arena::after{content:""; position:absolute; left:0; right:0; bottom:0; height:34vh;
-  background:linear-gradient(0deg, color-mix(in srgb, var(--amb-l) 9%, transparent), transparent),
-             linear-gradient(90deg, color-mix(in srgb, var(--amb-l) 5%, transparent), transparent 50%, color-mix(in srgb, var(--amb-r) 5%, transparent));}
-/* oben: feine Abdunklung, damit Sterne und Kopfleiste ruhig wirken */
-.arena::before{content:""; position:absolute; inset:0 0 auto; height:40vh; background:linear-gradient(180deg, rgba(4,4,6,.55), transparent);}
-.stars{will-change:transform; transition:transform 1.2s cubic-bezier(.2,.8,.2,1);}
 .arena-shoot{position:absolute; width:150px; height:1.5px; border-radius:2px; opacity:0;
   background:linear-gradient(90deg, transparent, rgba(255,255,255,.9) 70%, #fff); box-shadow:0 0 8px rgba(255,255,255,.55);
   transform-origin:100% 50%; animation:arenaShoot 1.25s cubic-bezier(.25,.6,.3,1) forwards;}
 @keyframes arenaShoot{0%{opacity:0; transform:rotate(var(--a,24deg)) translateX(-60px) scaleX(.3);} 15%{opacity:1;}
   100%{opacity:0; transform:rotate(var(--a,24deg)) translateX(var(--d,520px)) scaleX(1);}}
-.grain{opacity:.045;}
 
 /* ---------- Kopfleiste: schwebende HUD-Insel ---------- */
 .topbar{padding:12px 16px 0; border-bottom:0; background:linear-gradient(180deg, var(--bg) 0%, rgba(6,6,8,.7) 45%, transparent);}
@@ -3510,6 +3480,71 @@ html:is([lang="ja"], [lang="ko"]) .pcard-portrait .pname{font-style:normal; font
 .stat-strip .v{font-family:var(--font-hero); font-style:italic; font-weight:900; letter-spacing:-.03em; padding-right:.06em;}
 .mh-inner::before{inset:10px; background-size:14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px, 14px 1.5px, 1.5px 14px;}
 
+
+/* ---------- Schrift (dev5): keine Mono-/„Hacker“-Schrift mehr für Labels, nur echter Code bleibt Mono ---------- */
+:root{--font-code:'Geist Mono',ui-monospace,'SFMono-Regular',Consolas,monospace; --font-mono:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;}
+code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !important;}
+
+/* ---------- Sounds (dev5): Einstellungen → Darstellung ---------- */
+.sfx-vol{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:10px 2px 0;}
+.sfx-vol > span{font-size:12.5px; color:var(--text-3); margin-right:6px;}
+.sfx-vol button{height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--line-2, var(--line)); background:rgba(255,255,255,.03);
+  color:var(--text-2); font:600 12.5px var(--font-body); cursor:pointer; transition:background .2s ease, border-color .2s ease, color .2s ease;}
+.sfx-vol button:hover{border-color:var(--line-3, var(--line)); color:var(--text);}
+.sfx-vol button.on{background:var(--accent-soft); border-color:var(--accent-line); color:var(--text);}
+.sfx-vol.off{opacity:.45; pointer-events:none;}
+
+/* ---------- Geheimnis: 3× aufs Logo oben links (dev5) ---------- */
+.brand-mark{cursor:pointer;}
+.brand-mark.egg-bump{animation:eggBump .32s var(--spring);}
+@keyframes eggBump{40%{transform:scale(.86) rotate(-10deg);} 100%{transform:none;}}
+.egg{position:fixed; inset:0; z-index:10050; display:grid; place-items:center; overflow:hidden; cursor:pointer;
+  background:radial-gradient(120% 90% at 50% 45%, rgba(var(--accent-rgb),.22), rgba(4,4,6,.96) 60%); opacity:0; transition:opacity .45s ease;}
+.egg[hidden]{display:none;}
+.egg.in{opacity:1;}
+.egg-warp{position:absolute; inset:0; width:100%; height:100%;}
+.egg-inner{position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; text-align:center; padding:24px; max-width:860px;}
+.egg-kicker{display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 14px; border-radius:999px; font:800 11px var(--font-mono); letter-spacing:.2em;
+  text-transform:uppercase; color:var(--accent-ink); background:var(--grad-accent); box-shadow:0 10px 30px -8px rgba(var(--accent-rgb),.8);
+  opacity:0; transform:translateY(-14px) scale(.9);}
+.egg.in .egg-kicker{animation:eggDrop .6s var(--spring) .35s both;}
+.egg-logo{width:84px; height:84px; margin:22px 0 14px; border-radius:24px; background:#0b0b0d var(--ry-logo) center/cover no-repeat;
+  box-shadow:0 0 0 1px rgba(255,255,255,.14) inset, 0 20px 60px -10px rgba(var(--accent-rgb),.9); opacity:0;}
+.egg.in .egg-logo{animation:eggLogo 1s cubic-bezier(.2,1.2,.3,1) .15s both;}
+@keyframes eggLogo{0%{opacity:0; transform:scale(.2) rotate(-200deg);} 100%{opacity:1; transform:none;}}
+.egg-title{margin:0 0 26px; font:italic 900 clamp(28px, 4.4vw, 46px)/1.05 var(--font-hero); letter-spacing:-.035em; padding-right:.1em; opacity:0;
+  background:linear-gradient(180deg, #fff 30%, rgba(255,255,255,.62)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.egg.in .egg-title{animation:eggDrop .7s var(--ease) .55s both;}
+@keyframes eggDrop{from{opacity:0; transform:translateY(18px);} to{opacity:1; transform:none;}}
+.egg-cards{display:flex; gap:22px; flex-wrap:wrap; justify-content:center; perspective:1200px;}
+.egg-card{--c:var(--accent); position:relative; width:250px; padding:22px 20px 20px; border-radius:24px; text-align:left; cursor:default; opacity:0;
+  border:1px solid transparent;
+  background:linear-gradient(180deg, #17171d, #0c0c10) padding-box,
+    conic-gradient(from var(--ry-ang), rgba(255,255,255,.08) 0deg, var(--c) 60deg, rgba(255,255,255,.75) 95deg, rgba(255,255,255,.08) 150deg, rgba(255,255,255,.08) 360deg) border-box;
+  box-shadow:0 40px 80px -36px rgba(0,0,0,.95), 0 0 60px -24px var(--c);}
+.egg-card.lead{--c:#f4b850;}
+.egg.in .egg-card{animation:eggDeal 1s cubic-bezier(.2,1,.3,1) both, meSpin 4s linear infinite;}
+.egg.in .egg-card.dev{animation-delay:.8s, 0s;}
+.egg.in .egg-card.lead{animation-delay:1.05s, 0s;}
+@keyframes eggDeal{0%{opacity:0; transform:translateY(120px) rotateY(180deg) rotateZ(-8deg) scale(.7);} 60%{opacity:1;} 100%{opacity:1; transform:none;}}
+.egg-av{width:58px; height:58px; border-radius:18px; display:grid; place-items:center; font:italic 900 28px var(--font-hero);
+  color:#0b0b0e; background:linear-gradient(135deg, #fff, var(--c)); box-shadow:0 12px 30px -10px var(--c);}
+.egg-role{margin-top:16px; font:700 11px var(--font-mono); letter-spacing:.18em; text-transform:uppercase; color:var(--c);}
+.egg-name{margin-top:4px; font:italic 900 26px/1.1 var(--font-hero); letter-spacing:-.03em; padding-right:.1em; color:#fff; word-break:break-word;}
+.egg-line{margin-top:10px; font-size:13px; line-height:1.5; color:var(--text-2);}
+.egg-lvl{position:absolute; top:20px; right:18px; height:26px; padding:0 10px; border-radius:999px; display:inline-flex; align-items:center;
+  font:800 11px var(--font-mono); letter-spacing:.08em; color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); border:1px solid color-mix(in srgb, var(--c) 40%, transparent);}
+.egg-thanks{margin-top:28px; font-size:15px; color:var(--text-2); opacity:0;}
+.egg-close{margin-top:8px; font-size:12px; color:var(--text-4); opacity:0;}
+.egg.in .egg-thanks{animation:eggDrop .6s var(--ease) 1.6s both;}
+.egg.in .egg-close{animation:eggDrop .6s var(--ease) 1.9s both;}
+.egg-conf{position:absolute; width:8px; height:12px; border-radius:2px; pointer-events:none; z-index:2;
+  animation:eggConf var(--t,1.6s) cubic-bezier(.15,.7,.35,1) forwards;}
+@keyframes eggConf{0%{opacity:1; transform:translate(0,0) rotate(0);} 100%{opacity:0; transform:translate(var(--x), var(--y)) rotate(var(--r));}}
+html.perf .egg .egg-card{animation:eggDrop .4s ease both !important;}
+html.perf .egg-warp, html.perf .egg-conf{display:none;}
+@media (max-width:600px){ .egg-card{width:min(300px, 86vw);} .egg-cards{gap:14px;} .egg-logo{width:64px; height:64px; margin:16px 0 10px;} }
+
 /* ---------- Handy / Tablet ---------- */
 @media (max-width:860px){
   :root{--topbar-h:68px;}
@@ -3517,34 +3552,13 @@ html:is([lang="ja"], [lang="ko"]) .pcard-portrait .pname{font-style:normal; font
   .topbar-inner{padding:0 8px 0 10px; grid-template-columns:auto minmax(0,1fr);}
   .tab-pill::after{bottom:-4px;}
   .tb-nav .tabs{border-color:var(--glass-line); box-shadow:0 18px 40px -16px rgba(0,0,0,.9);}
-  .arena-floor{opacity:.26;}
 }
 @media (hover:none){ .pcard::after{display:none;} }
-@media (prefers-reduced-motion:reduce){ .arena-grid{animation:none !important;} }
+@media (prefers-reduced-motion:reduce){ .arena-shoot, .egg-warp, .egg-conf{display:none;} .egg .egg-card{animation:eggDrop .3s ease both !important;} }
 /* Performance-Modus: Arena aus (Bewegung stoppt der Block darunter ohnehin) */
 html.perf .arena, html.perf #arenaFx, html.perf .pcard::after, html.perf .mh-inner::before{display:none;}
 :where(html.perf) .topbar-inner::before{background:rgba(12,12,15,.97);}
 
-</style>
-<script id="designBoot">
-(function(){
-  var H = document.documentElement, st = document.getElementById('arenaStyle');
-  function apply(d){
-    if(d === 'classic') H.setAttribute('data-design', 'classic'); else H.removeAttribute('data-design');
-    if(st) st.media = d === 'classic' ? 'not all' : 'all';
-  }
-  window.ryDesignNow = function(){ return H.getAttribute('data-design') === 'classic' ? 'classic' : 'arena'; };
-  window.ryDesign = function(d){
-    d = d === 'classic' ? 'classic' : 'arena';
-    apply(d);
-    try{ if(d === 'classic') localStorage.setItem('ry_design', 'classic'); else localStorage.removeItem('ry_design'); }catch(e){}
-    try{ window.dispatchEvent(new CustomEvent('ry-design', {detail: d})); }catch(e){}
-    return d;
-  };
-  apply(window.ryDesignNow());
-})();
-</script>
-<style>
 /* ================= Performance-Modus (2.5.4) =================
    Für PCs ohne Hardwarebeschleunigung oder mit schwacher Grafik (Schalter in den
    Einstellungen, Klasse "perf" auf <html>). Dort zeichnet der Prozessor jedes Bild
@@ -3642,7 +3656,7 @@ html.perf .ctr-out{animation:none;}
   html.classList.add('splash');
   // 2.9.0-dev2: Schriftzug Buchstabe für Buchstabe
   var spw = sp.querySelector('.sp-word');
-  if(spw && document.documentElement.getAttribute('data-design') !== 'classic'){ var spt = spw.textContent; spw.textContent = ''; spt.split('').forEach(function(c, i){ var s = document.createElement('span'); s.className = 'sp-ch'; s.style.setProperty('--i', i); s.textContent = c; spw.appendChild(s); }); }
+  if(spw){ var spt = spw.textContent; spw.textContent = ''; spt.split('').forEach(function(c, i){ var s = document.createElement('span'); s.className = 'sp-ch'; s.style.setProperty('--i', i); s.textContent = c; spw.appendChild(s); }); }
   // "Lädt" sofort in der richtigen Sprache (die Sprachdateien kommen erst später)
   var T = {de:'Lädt', en:'Loading', pl:'Ładowanie', fr:'Chargement', es:'Cargando', tr:'Yükleniyor', ko:'로딩 중', pt:'Carregando', ru:'Загрузка', ja:'読み込み中'};
   var l = null;
@@ -3711,8 +3725,35 @@ html.perf .ctr-out{animation:none;}
 <div class="grain" aria-hidden="true"></div>
 <div class="stars" id="stars" aria-hidden="true"></div>
 <!-- Design „Arena“ (2.9.0-dev2): Gitterboden in der Farbe der Spielphase + Ebene für Klick-Wellen -->
-<div class="arena" aria-hidden="true"><div class="arena-floor"><div class="arena-grid"></div></div></div>
+<div class="arena" aria-hidden="true"></div>
 <div id="arenaFx" aria-hidden="true"></div>
+<!-- Geheimnis (2.9.0-dev5): 3× aufs Logo oben links -->
+<div class="egg" id="ryEgg" role="dialog" aria-modal="true" aria-labelledby="eggTitle" hidden>
+  <canvas class="egg-warp" id="eggWarp"></canvas>
+  <div class="egg-inner">
+    <div class="egg-kicker" data-i18n="egg_found">Geheimnis gefunden</div>
+    <div class="egg-logo" aria-hidden="true"></div>
+    <h2 class="egg-title" id="eggTitle" data-i18n="egg_title">Das Team hinter RankYoinker</h2>
+    <div class="egg-cards">
+      <div class="egg-card dev">
+        <span class="egg-lvl">LVL 1337</span>
+        <div class="egg-av" aria-hidden="true">J</div>
+        <div class="egg-role" data-i18n="egg_dev">Entwickler</div>
+        <div class="egg-name">jonaaas1337</div>
+        <div class="egg-line" data-i18n="egg_dev_line">Hat jede Zeile Code geschrieben – meistens nachts.</div>
+      </div>
+      <div class="egg-card lead">
+        <span class="egg-lvl">LVL 9000</span>
+        <div class="egg-av" aria-hidden="true">Y</div>
+        <div class="egg-role">Team Lead</div>
+        <div class="egg-name">Yeetcchy</div>
+        <div class="egg-line" data-i18n="egg_lead_line">Hält das Team zusammen und sagt, wo es langgeht.</div>
+      </div>
+    </div>
+    <div class="egg-thanks" data-i18n="egg_thanks">Danke, dass du RankYoinker nutzt!</div>
+    <div class="egg-close" data-i18n="egg_close">Klicken oder Esc zum Schließen</div>
+  </div>
+</div>
 
 <header class="topbar" id="topbar">
   <div class="topbar-inner">
@@ -3887,17 +3928,6 @@ html.perf .ctr-out{animation:none;}
         </button>
       </div>
       <p class="set-note" data-i18n="perf_mode_hint">Weniger Effekte, dafür flüssig – für schwächere PCs oder ohne Hardwarebeschleunigung.</p>
-      <div class="set-glabel" data-i18n="design_title">Design</div>
-      <div class="set-look" id="designLook" role="radiogroup">
-        <button type="button" class="look-tile" data-design="arena" role="radio" aria-checked="true">
-          <span class="look-prev lp-arena" aria-hidden="true"><span class="lp-card"><b></b><em></em><em></em></span></span>
-          <span class="look-txt"><span class="lbl" data-i18n="design_arena">Arena (neu)</span><small data-i18n="design_arena_hint">Gitterboden, schwebende Kopfleiste, 3D-Karten</small></span>
-        </button>
-        <button type="button" class="look-tile" data-design="classic" role="radio" aria-checked="false">
-          <span class="look-prev full" aria-hidden="true"><i class="lp-star"></i><i class="lp-star"></i><i class="lp-star"></i><span class="lp-card"><b></b><em></em><em></em></span></span>
-          <span class="look-txt"><span class="lbl" data-i18n="design_classic">Klassisch</span><small data-i18n="design_classic_hint">Das Design vor 2.9.0</small></span>
-        </button>
-      </div>
       <div class="set-glabel" data-i18n="accent_title">Akzentfarbe</div>
       <div class="accent-pick" id="accentPick" role="radiogroup">
         <button type="button" class="acc-sw" data-acc="#ff4655" role="radio" style="--sw:#ff4655" data-i18n-title="accent_default" data-tip="Standard"></button>
@@ -3911,6 +3941,20 @@ html.perf .ctr-out{animation:none;}
         <label class="acc-sw acc-custom" id="accentCustom" role="radio" data-i18n-title="accent_custom" data-tip="Eigene Farbe"><input type="color" id="accentInput" value="#ff4655" aria-label="Eigene Farbe"></label>
       </div>
       <p class="set-note" data-i18n="accent_hint">Für Knöpfe, Markierungen und das Spiel-Overlay. Rot ist der Standard.</p>
+      <div class="set-glabel" data-i18n="sfx_title">Sounds</div>
+      <div class="set-group">
+        <button type="button" class="lol-toggle set-toggle set-row on" id="sfxToggle" role="switch" aria-checked="true">
+          <span class="set-ic" data-ic="volume"></span>
+          <span class="st-txt"><span class="lbl" data-i18n="sfx_on">Sounds an</span><small data-i18n="sfx_hint">Klicks, Benachrichtigungen und Spielphasen (Match gefunden, Sieg, Niederlage)</small></span>
+          <span class="sw"></span>
+        </button>
+      </div>
+      <div class="sfx-vol" id="sfxVol" role="radiogroup">
+        <span data-i18n="sfx_volume">Lautstärke</span>
+        <button type="button" data-v="1" role="radio" data-i18n="sfx_vol_low">Leise</button>
+        <button type="button" data-v="2" role="radio" data-i18n="sfx_vol_mid">Normal</button>
+        <button type="button" data-v="3" role="radio" data-i18n="sfx_vol_high">Laut</button>
+      </div>
     </section>
 
     <section class="set-sec" data-sec="overlay" id="ovlSection" hidden>
@@ -4603,6 +4647,7 @@ html.perf .ctr-out{animation:none;}
 
   // ---------- SVG-Icons (statt Text-Symbolen wie ▶ ■ ⚙) ----------
   const ICON_PATHS = {
+    volume: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
     play: '<path d="M7 4.7v14.6a1 1 0 0 0 1.53.85l11.7-7.3a1 1 0 0 0 0-1.7L8.53 3.85A1 1 0 0 0 7 4.7z" fill="currentColor" stroke="none"/>',
     stop: '<rect x="5.5" y="5.5" width="13" height="13" rx="3.5" fill="currentColor" stroke="none"/>',
     loader: '<path d="M21 12a9 9 0 1 1-6.2-8.56"/>',
@@ -4691,6 +4736,7 @@ html.perf .ctr-out{animation:none;}
   // opts: {id: ersetzt gleichnamigen Toast, dur: ms (0 = bleibt stehen)}
   function toast(type, title, msg, opts){
     opts = opts || {};
+    if(type !== 'busy' && !opts.silent && window.rySfx) window.rySfx(type === 'warn' || type === 'error' || type === 'success' ? type : 'info');
     const dur = (opts.dur === undefined) ? 4500 : opts.dur;
     const el = document.createElement('div');
     el.className = 'toast t-' + type;
@@ -5249,21 +5295,6 @@ html.perf .ctr-out{animation:none;}
   // window.ryAccent (perfBoot) setzt alle --accent*-Werte; gemerkt im localStorage ("ry_accent") und am PC
   // zusaetzlich in config.json ("accent") - von dort bekommt auch das Spiel-Overlay die Farbe.
   const ACCENT_KEY = 'ry_accent';
-  // Design-Wahl (2.9.0-dev4, Nutzerwunsch: zwischen altem und neuem Design selbst wechseln) - nur localStorage
-  const designTiles = document.querySelectorAll('#designLook .look-tile[data-design]');
-  function designMark(){
-    const cur = window.ryDesignNow ? window.ryDesignNow() : 'arena';
-    designTiles.forEach(b => {
-      const on = b.getAttribute('data-design') === cur;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-checked', on ? 'true' : 'false');
-    });
-  }
-  designTiles.forEach(b => b.addEventListener('click', () => {
-    if(window.ryDesign) window.ryDesign(b.getAttribute('data-design'));
-    designMark();
-  }));
-  designMark();
   const accentSw = document.querySelectorAll('#accentPick .acc-sw[data-acc]');
   const accentCustom = document.getElementById('accentCustom'), accentInput = document.getElementById('accentInput');
   function accentNow(){
@@ -14114,7 +14145,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0-dev4";
+const CURRENT_VERSION = "2.9.0-dev5";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -14657,6 +14688,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   var GLYPHS = "!<>-_\\/[]{}=+*^?#01ABCDEFX$%&";
   function rnd() { return GLYPHS[(Math.random() * GLYPHS.length) | 0]; }
   function decode(el, duration) {
+    return;   // 2.9.0-dev5: Krissel-/„Hacker“-Effekt auf Nutzerwunsch aus (Funktion bleibt, damit Aufrufer nichts merken)
     if (reduceMotion || document.documentElement.classList.contains('perf') || !el || !document.createRange) return;
     if (el._decoding) {
       if (el._fxFirst && !el._fxFirst.isConnected) el._fxRestore();   // alter Lauf, Inhalt schon ersetzt
@@ -14755,19 +14787,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   var H = document.documentElement;
   var RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
   var FINE = window.matchMedia ? matchMedia('(hover: hover) and (pointer: fine)') : {matches:true};
-  function calm(){ return H.classList.contains('perf') || RM.matches || H.getAttribute('data-design') === 'classic'; }
-  // Umschalten auf „Klassisch“ (2.9.0-dev4): gesetzte Inline-Werte/Klassen wieder entfernen
-  window.addEventListener('ry-design', function(){
-    if(!calm()) return;
-    var st = document.getElementById('stars'); if(st) st.style.transform = '';
-    var n = document.querySelectorAll('.arena-floor, .match-hero .mh-bg, .rp-hero .rp-bg, .pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share');
-    for(var i = 0; i < n.length; i++) n[i].style.translate = '';
-    var tl = document.querySelectorAll('.tilt');
-    for(var j = 0; j < tl.length; j++){ tl[j].classList.remove('tilt'); ['--rx','--ry','--gx','--gy'].forEach(function(k){ tl[j].style.removeProperty(k); }); }
-    var rv = document.querySelectorAll('.rv, .rv-in');
-    for(var k = 0; k < rv.length; k++) rv[k].classList.remove('rv', 'rv-in');
-    H.removeAttribute('data-tdir');
-  });
+  function calm(){ return H.classList.contains('perf') || RM.matches; }
   function $(s, r){ return (r || document).querySelector(s); }
   function vis(el){ return !!(el && el.offsetParent !== null); }
 
@@ -14794,20 +14814,21 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
         else if(mh && /st-PREGAME/.test(mh.className)) a = 'select';
       }
     }
-    if(H.getAttribute('data-amb') !== a) H.setAttribute('data-amb', a);
+    var was = H.getAttribute('data-amb');
+    if(was !== a){
+      H.setAttribute('data-amb', a);
+      // Ton beim Wechsel (nicht beim ersten Stand nach dem Laden): Match gefunden / Match läuft / Sieg / Niederlage
+      if(was && window.rySfx){ var snd = {select: 'match', live: 'live', win: 'win', loss: 'loss'}[a]; if(snd) window.rySfx(snd); }
+    }
   }
   setInterval(ambient, 900);
   setTimeout(ambient, 50);
 
-  // ---- Parallaxe (Sterne, Boden, Kartenbild im Match-Kopf) ----
+  // ---- Parallaxe (nur Kartenbild im Match-Kopf; Sterne bleiben seit dev5 still wie früher) ----
   var px = 0, py = 0, pend = false;
   function paintPar(){
     pend = false;
     if(calm()) return;
-    var st = document.getElementById('stars');
-    if(st) st.style.transform = 'translate3d(' + (px * -14).toFixed(1) + 'px,' + (py * -10).toFixed(1) + 'px,0)';
-    var fl = $('.arena-floor');
-    if(fl) fl.style.translate = (px * -24).toFixed(1) + 'px 0';
     var bgs = document.querySelectorAll('.match-hero .mh-bg, .rp-hero .rp-bg');
     for(var i = 0; i < bgs.length; i++) bgs[i].style.translate = (px * -16).toFixed(1) + 'px ' + (py * -9).toFixed(1) + 'px';
   }
@@ -14898,10 +14919,12 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   }, true);
 
   // ---- Spieler-Fenster zoomt aus der Klickstelle ----
-  var mw = document.getElementById('modalWrap');
+  var mw = document.getElementById('modalWrap'), mwOpen = false;
   if(mw && window.MutationObserver){
     new MutationObserver(function(){
-      if(!mw.classList.contains('open') || mw.classList.contains('closing')) return;
+      var isOpen = mw.classList.contains('open') && !mw.classList.contains('closing');
+      if(isOpen !== mwOpen){ mwOpen = isOpen; if(window.rySfx) window.rySfx(isOpen ? 'open' : 'close'); }
+      if(!isOpen) return;
       var m = mw.querySelector('.modal');
       if(!m) return;
       if(calm() || Date.now() - lastDown.t > 1500){ m.style.transformOrigin = ''; return; }
@@ -14950,6 +14973,209 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     });
     ['app', 'appLeague'].forEach(function(id){ var el = document.getElementById(id); if(el) mo.observe(el, {childList:true, subtree:true}); });
   }
+})();
+</script>
+<script id="sfx-js">
+// ===========================================================================================
+// Sounds (2.9.0-dev5, Nutzerwunsch „moderne Sounds … muten können“): alles per Web Audio erzeugt, keine Dateien.
+// window.rySfx(name[, sub]) - Einstellungen → Darstellung → Sounds (localStorage ry_sfx = '0' aus, ry_sfx_vol 1..3).
+// Dazu das Geheimnis: 3× aufs Logo oben links → Team-Karten (jonaaas1337, Yeetcchy).
+(function(){
+  "use strict";
+  var AC = null, OUT = null, last = {};
+  var VOL = {1: .3, 2: .6, 3: 1};
+  var GESTURE = {tap: 1, tab: 1, on: 1, off: 1, confirm: 1, open: 1, close: 1, egg: 1, egghint: 1, success: 1};
+  function enabled(){ try{ return localStorage.getItem('ry_sfx') !== '0'; }catch(e){ return true; } }
+  function level(){ var v = 2; try{ v = +localStorage.getItem('ry_sfx_vol') || 2; }catch(e){} return v >= 1 && v <= 3 ? v : 2; }
+  function ctx(){
+    if(!AC){
+      var C = window.AudioContext || window.webkitAudioContext;
+      if(!C) return null;
+      try{ AC = new C(); }catch(e){ return null; }
+      var comp = AC.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 4;
+      OUT = AC.createGain(); OUT.connect(comp); comp.connect(AC.destination);
+    }
+    if(AC.state === 'suspended'){ try{ AC.resume(); }catch(e){} }
+    OUT.gain.value = VOL[level()] * .5;
+    return AC;
+  }
+  // ein weicher Ton: Hüllkurve kurz an, exponentiell aus; optional Gleiten (f2) und Tiefpass
+  function tone(t, f, dur, o){
+    o = o || {};
+    var osc = AC.createOscillator(), g = AC.createGain(), node = osc;
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    if(o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + (o.glide || dur));
+    if(o.lp){ var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp; osc.connect(lp); node = lp; }
+    var a = o.a || .004, peak = o.g || .2;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    node.connect(g); g.connect(OUT);
+    osc.start(t); osc.stop(t + dur + .02);
+  }
+  // Glocke = Grundton + leise Obertöne
+  function bell(t, f, dur, g){ tone(t, f, dur, {g: g}); tone(t, f * 2.01, dur * .6, {g: g * .35}); tone(t, f * 3.02, dur * .3, {g: g * .12}); }
+  // Rauschen durch einen wandernden Bandpass (Wusch)
+  var NB = null;
+  function whoosh(t, dur, f1, f2, g){
+    if(!NB){ NB = AC.createBuffer(1, AC.sampleRate * .6, AC.sampleRate); var d = NB.getChannelData(0); for(var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    var src = AC.createBufferSource(), bp = AC.createBiquadFilter(), gn = AC.createGain();
+    src.buffer = NB; bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(f1, t); bp.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + dur * .35); gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    src.connect(bp); bp.connect(gn); gn.connect(OUT); src.start(t); src.stop(t + dur + .02);
+  }
+  var N = { C5:523.25, D5:587.33, E5:659.25, G5:783.99, A5:880, B5:987.77, C6:1046.5, D6:1174.66, E6:1318.5, G6:1567.98, C7:2093 };
+  var SND = {
+    tap: function(t){ tone(t, 1500, .05, {f2: 950, g: .1}); },
+    tab: function(t){ tone(t, 720, .1, {f2: 860, glide: .05, g: .1}); tone(t + .004, 1440, .06, {g: .03}); },
+    on: function(t){ tone(t, 660, .07, {g: .1}); tone(t + .06, 990, .1, {g: .11}); },
+    off: function(t){ tone(t, 990, .07, {g: .09}); tone(t + .06, 620, .1, {g: .08}); },
+    confirm: function(t){ tone(t, N.C5, .12, {type: 'triangle', g: .1}); tone(t + .05, N.G5, .18, {type: 'triangle', g: .1}); tone(t + .05, N.C7, .12, {g: .025}); },
+    open: function(t){ whoosh(t, .24, 380, 2600, .11); tone(t + .03, 520, .18, {f2: 780, g: .05}); },
+    close: function(t){ whoosh(t, .2, 2400, 420, .08); tone(t, 700, .14, {f2: 470, g: .04}); },
+    success: function(t){ bell(t, N.E5, .35, .09); bell(t + .07, N.G5, .35, .09); bell(t + .14, N.C6, .5, .1); },
+    info: function(t){ bell(t, N.A5, .45, .1); bell(t + .09, N.E6, .5, .06); },
+    warn: function(t){ tone(t, 740, .16, {type: 'triangle', g: .1}); tone(t + .13, 590, .22, {type: 'triangle', g: .1}); },
+    error: function(t){ tone(t, 330, .18, {type: 'square', lp: 1400, g: .07}); tone(t + .14, 262, .28, {type: 'square', lp: 1100, g: .07}); },
+    match: function(t){ [N.C5, N.E5, N.G5, N.C6].forEach(function(f, i){ bell(t + i * .085, f, .5, .1); }); whoosh(t + .3, .5, 2000, 6000, .03); },
+    live: function(t){ tone(t, 130, .35, {f2: 52, g: .25}); bell(t + .06, N.A5, .6, .07); bell(t + .06, N.E6, .5, .04); },
+    win: function(t){ [N.C5, N.E5, N.G5, N.C6, N.E6].forEach(function(f, i){ bell(t + i * .075, f, .55, .09); }); [N.C5, N.G5, N.E6].forEach(function(f){ tone(t + .4, f, 1.1, {type: 'triangle', a: .03, g: .035}); }); },
+    loss: function(t){ [N.A5, N.E5, N.C5].forEach(function(f, i){ tone(t + i * .14, f * .75, .5, {type: 'triangle', a: .01, g: .08}); }); },
+    egg: function(t){
+      [N.C5, N.E5, N.G5, N.C6, N.E6, N.G6, N.C7].forEach(function(f, i){ bell(t + i * .055, f, .5, .075); });
+      [N.C5, N.E5, N.G5].forEach(function(f){ tone(t + .45, f, 1.6, {type: 'triangle', a: .05, g: .04}); });
+      whoosh(t, .9, 300, 7000, .06);
+    },
+    egghint: function(t, n){ tone(t, 600 + n * 220, .07, {f2: 900 + n * 260, g: .09}); }
+  };
+  window.rySfx = function(name, arg){
+    if(!enabled() || !SND[name]) return;
+    var now = Date.now();
+    if(now - (last[name] || 0) < 45) return;                 // Doppelklicks/Echos nicht doppelt spielen
+    last[name] = now;
+    if(!ctx()) return;
+    var play = function(){ try{ SND[name](AC.currentTime + .01, arg); }catch(e){} };
+    if(AC.state === 'running') play();
+    // vor dem ersten Klick ist der Audio-Kontext gesperrt: nur Klick-Töne warten auf das Entsperren,
+    // sonst kämen gesammelte Töne (Toasts, Phasen) beim ersten Klick alle auf einmal
+    else if(AC.state === 'suspended' && GESTURE[name]) AC.resume().then(play).catch(function(){});
+  };
+
+  // ---- Klicks (Capture: läuft vor der App, ändert nichts) ----
+  document.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target : null;
+    if(!el || el.closest('#ryEgg')) return;
+    if(el.closest('.topbar .brand-mark')) return;            // eigener Ton (Geheimnis)
+    var sw = el.closest('[role="switch"], .set-toggle');
+    if(sw){ setTimeout(function(){ window.rySfx(sw.getAttribute('aria-checked') === 'true' || sw.classList.contains('on') ? 'on' : 'off'); }, 0); return; }
+    if(el.closest('#tabs .tab, #lolTabs .tab, .set-nav-btn, .gsw-pill, .game-switch button')){ window.rySfx('tab'); return; }
+    if(el.closest('.pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share')){ window.rySfx('confirm'); return; }
+    if(el.closest('button, a[href], [role="button"], [role="radio"], [role="tab"], .pcard, .look-tile, .acc-sw, label')) window.rySfx('tap');
+  }, true);
+
+  // ---- Einstellungen: an/aus + Lautstärke ----
+  var tg = document.getElementById('sfxToggle'), vb = document.getElementById('sfxVol');
+  function paintSet(){
+    var on = enabled(), v = level();
+    if(tg){ tg.classList.toggle('on', on); tg.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    if(vb){
+      vb.classList.toggle('off', !on);
+      vb.querySelectorAll('button[data-v]').forEach(function(b){ var o = +b.getAttribute('data-v') === v; b.classList.toggle('on', o); b.setAttribute('aria-checked', o ? 'true' : 'false'); });
+    }
+  }
+  if(tg) tg.addEventListener('click', function(){
+    try{ if(enabled()) localStorage.setItem('ry_sfx', '0'); else localStorage.removeItem('ry_sfx'); }catch(e){}
+    paintSet();
+  });
+  if(vb) vb.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-v]'); if(!b) return;
+    try{ localStorage.setItem('ry_sfx_vol', b.getAttribute('data-v')); }catch(e){}
+    paintSet();
+    window.rySfx('success');                                  // Probe in der neuen Lautstärke
+  });
+  paintSet();
+
+  // ---- Geheimnis: 3× aufs Logo ----
+  var egg = document.getElementById('ryEgg'), warp = document.getElementById('eggWarp');
+  var clicks = [], warpRaf = 0, lastFocus = null;
+  function calm(){ return document.documentElement.classList.contains('perf') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  document.addEventListener('click', function(e){
+    var m = e.target && e.target.closest ? e.target.closest('.topbar .brand-mark') : null;
+    if(!m || !egg) return;
+    var now = Date.now();
+    clicks = clicks.filter(function(t){ return now - t < 900; });
+    clicks.push(now);
+    m.classList.remove('egg-bump'); void m.offsetWidth; m.classList.add('egg-bump');
+    if(clicks.length >= 3){ clicks = []; openEgg(); }
+    else window.rySfx('egghint', clicks.length);
+  });
+  function confetti(){
+    if(calm()) return;
+    var cards = egg.querySelectorAll('.egg-card'), cols = ['var(--accent)', '#f4b850', '#ffffff', '#5aa9ff', '#3ddc84'];
+    cards.forEach(function(c){
+      var r = c.getBoundingClientRect(), er = egg.getBoundingClientRect();
+      for(var i = 0; i < 26; i++){
+        var p = document.createElement('i');
+        p.className = 'egg-conf';
+        var a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+        p.style.cssText = 'left:' + (r.left - er.left + r.width / 2) + 'px;top:' + (r.top - er.top + r.height / 3) + 'px;background:' + cols[i % cols.length]
+          + ';--x:' + Math.round(Math.cos(a) * d) + 'px;--y:' + Math.round(Math.sin(a) * d + 160) + 'px;--r:' + Math.round(Math.random() * 720 - 360) + 'deg;--t:' + (1.2 + Math.random() * .9).toFixed(2) + 's';
+        egg.appendChild(p);
+        p.addEventListener('animationend', function(){ this.remove(); });
+      }
+    });
+  }
+  function runWarp(){
+    if(!warp || calm()) return;
+    var c = warp.getContext('2d'), W, Hh, stars = [], t0 = performance.now();
+    function size(){ W = warp.width = innerWidth * (devicePixelRatio || 1); Hh = warp.height = innerHeight * (devicePixelRatio || 1); }
+    size();
+    for(var i = 0; i < 260; i++) stars.push({x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random()});
+    var acc = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim() || '255,70,85';
+    function frame(now){
+      if(egg.hidden) return;
+      var t = (now - t0) / 1000, sp = .002 + .05 * Math.max(0, 1 - t / 1.4);   // erst Sprung, dann ruhiges Treiben
+      c.fillStyle = 'rgba(4,4,6,' + (t < 1.4 ? .25 : .6) + ')'; c.fillRect(0, 0, W, Hh);
+      var cx = W / 2, cy = Hh / 2, k = Math.min(W, Hh) * .6;
+      for(var i = 0; i < stars.length; i++){
+        var s = stars[i], pz = s.z;
+        s.z -= sp; if(s.z <= .02){ s.x = Math.random() * 2 - 1; s.y = Math.random() * 2 - 1; s.z = 1; pz = 1; }
+        var x = cx + s.x / s.z * k, y = cy + s.y / s.z * k, x0 = cx + s.x / pz * k, y0 = cy + s.y / pz * k;
+        c.strokeStyle = i % 5 ? 'rgba(255,255,255,' + (1 - s.z) + ')' : 'rgba(' + acc + ',' + (1 - s.z) + ')';
+        c.lineWidth = (1 - s.z) * 2.4 * (devicePixelRatio || 1);
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke();
+      }
+      warpRaf = requestAnimationFrame(frame);
+    }
+    warpRaf = requestAnimationFrame(frame);
+  }
+  function openEgg(){
+    if(!egg || !egg.hidden) return;
+    lastFocus = document.activeElement;
+    egg.hidden = false;
+    void egg.offsetWidth;
+    egg.classList.add('in');
+    window.rySfx('egg');
+    runWarp();
+    setTimeout(confetti, 1500);
+    egg.setAttribute('tabindex', '-1'); egg.focus({preventScroll: true});
+  }
+  function closeEgg(){
+    if(!egg || egg.hidden) return;
+    egg.classList.remove('in');
+    window.rySfx('close');
+    cancelAnimationFrame(warpRaf);
+    setTimeout(function(){ egg.hidden = true; egg.querySelectorAll('.egg-conf').forEach(function(p){ p.remove(); }); }, 450);
+    if(lastFocus && lastFocus.focus) try{ lastFocus.focus({preventScroll: true}); }catch(e){}
+  }
+  if(egg) egg.addEventListener('click', closeEgg);
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && egg && !egg.hidden){ e.stopPropagation(); e.preventDefault(); closeEgg(); }
+  }, true);
+  window.ryEgg = openEgg;
 })();
 </script>
 </body>
