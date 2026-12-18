@@ -5,9 +5,6 @@
   "locale": "ko-KR",
   "strings": {
     "brand_live": "RankYoinker",
-    "auto_detect": "자동 감지",
-    "show_valorant": "발로란트 표시",
-    "show_league": "리그 오브 레전드 표시",
     "offline": "오프라인",
     "pair_phone": "휴대폰 연결",
     "join_discord": "Discord 참여",
@@ -1071,6 +1068,14 @@
     "chatfx_h_sparkle": "반짝이는 글자",
     "chatfx_h_dance": "춤추는 이모티콘",
     "chatfx_h_loading": "로딩 바",
-    "chatfx_h_type": "타자기 글자"
+    "chatfx_h_type": "타자기 글자",
+    "skins_cat_sidearm": "보조 무기",
+    "skins_cat_smg": "기관단총",
+    "skins_cat_shotgun": "산탄총",
+    "skins_cat_rifle": "돌격소총",
+    "skins_cat_sniper": "저격소총",
+    "skins_cat_heavy": "중화기",
+    "skins_cat_melee": "근접 무기",
+    "skins_cat_card": "플레이어 카드"
   }
 }

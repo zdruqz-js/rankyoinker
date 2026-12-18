@@ -4,9 +4,6 @@
   "locale": "tr-TR",
   "strings": {
     "brand_live": "RankYoinker",
-    "auto_detect": "Otomatik algıla",
-    "show_valorant": "Valorant'ı göster",
-    "show_league": "League'i göster",
     "offline": "Çevrimdışı",
     "pair_phone": "Telefonu bağla",
     "join_discord": "Discord'a katıl",
@@ -1070,6 +1067,14 @@
     "chatfx_h_sparkle": "Işıltılı yazı",
     "chatfx_h_dance": "Dans eden ifade",
     "chatfx_h_loading": "Yükleme çubuğu",
-    "chatfx_h_type": "Daktilo yazısı"
+    "chatfx_h_type": "Daktilo yazısı",
+    "skins_cat_sidearm": "Beylik Silahlar",
+    "skins_cat_smg": "Hafif Makineliler",
+    "skins_cat_shotgun": "Pompalı Tüfekler",
+    "skins_cat_rifle": "Taarruz Tüfekleri",
+    "skins_cat_sniper": "Keskin Nişancı Tüfekleri",
+    "skins_cat_heavy": "Ağır Silahlar",
+    "skins_cat_melee": "Yakın Dövüş Silahı",
+    "skins_cat_card": "Oyuncu Kartı"
   }
 }

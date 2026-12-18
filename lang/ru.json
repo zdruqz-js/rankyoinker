@@ -4,9 +4,6 @@
   "locale": "ru-RU",
   "strings": {
     "brand_live": "RankYoinker",
-    "auto_detect": "Автоопределение",
-    "show_valorant": "Показать Valorant",
-    "show_league": "Показать League",
     "offline": "Не в сети",
     "pair_phone": "Подключить телефон",
     "join_discord": "Зайти в Discord",
@@ -1070,6 +1067,14 @@
     "chatfx_h_sparkle": "Сверкающий текст",
     "chatfx_h_dance": "Танцующий смайлик",
     "chatfx_h_loading": "Полоса загрузки",
-    "chatfx_h_type": "Текст как на печатной машинке"
+    "chatfx_h_type": "Текст как на печатной машинке",
+    "skins_cat_sidearm": "Личное оружие",
+    "skins_cat_smg": "ПП",
+    "skins_cat_shotgun": "Дробовики",
+    "skins_cat_rifle": "Автоматы",
+    "skins_cat_sniper": "Снайперские винтовки",
+    "skins_cat_heavy": "Тяжелое оружие",
+    "skins_cat_melee": "Холодное оружие",
+    "skins_cat_card": "Карточка игрока"
   }
 }

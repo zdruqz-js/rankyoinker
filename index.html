@@ -257,29 +257,6 @@ body:not(.lol-mode):has(#app:not(.show)) #tabs,
 body.lol-mode:has(#lolStatusOverlay.open) #lolTabs{opacity:0; pointer-events:none; transform:scale(.96);}
 .tabs{transition:opacity .35s ease, transform .35s var(--ease);}
 
-/* Spiel-Umschalter */
-.game-switch{
-  position:relative; display:flex; align-items:center; gap:2px; padding:3px; border-radius:999px;
-  background:var(--surface); border:1px solid var(--line); flex-shrink:0;
-}
-.gsw-pill{
-  position:absolute; top:3px; bottom:3px; left:3px; width:0; z-index:0; border-radius:999px;
-  transition:left .45s var(--spring-soft), width .45s var(--spring-soft), background .4s ease, box-shadow .4s ease;
-}
-.gsw-pill.auto{background:rgba(255,255,255,.12); box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}
-.gsw-pill.val{background:linear-gradient(135deg,#ff7682,#ff4655 55%,#d4283a); box-shadow:0 6px 18px -6px rgba(255,70,85,.75), inset 0 1px 0 rgba(255,255,255,.25);}
-.gsw-pill.lol{background:linear-gradient(135deg,#f0dcaa,#c8aa6e 50%,#94743f); box-shadow:0 6px 18px -6px rgba(200,170,110,.7), inset 0 1px 0 rgba(255,255,255,.35);}
-.gsw-btn{
-  position:relative; z-index:1; display:flex; align-items:center; justify-content:center; gap:6px;
-  height:30px; padding:0 11px; border:0; background:none; border-radius:999px; cursor:pointer;
-  font-family:var(--font-mono); font-weight:600; font-size:11px; letter-spacing:.06em; color:var(--text-3);
-  transition:color .25s ease;
-}
-.gsw-btn:hover{color:var(--text-2);}
-.gsw-btn.active{color:var(--text);}
-.gsw-btn.active.on-val{color:#fff;}
-.gsw-btn.active.on-lol{color:#1c1407;}
-
 /* Runde Icon-Knöpfe */
 .icon-btn{
   width:36px; height:36px; flex-shrink:0; border-radius:50%; cursor:pointer; padding:0;
@@ -2709,8 +2686,6 @@ ul.ry-upd-notes li:nth-child(4){animation-delay:.15s;} ul.ry-upd-notes li:nth-ch
   .tcmp{grid-template-columns:1fr; gap:12px;}
   .tside.enemy{flex-direction:row; text-align:left;}
   .tmid{width:100%;}
-  .gsw-btn span{display:none;}
-  .gsw-btn{padding:0 10px;}
   .modal-body{padding:6px 18px 24px;}
   .risk-dlg{padding:22px 18px 20px;}
   .risk-actions .pbtn{flex:1; justify-content:center;}
@@ -3364,7 +3339,6 @@ html.splash .topbar-inner::after{opacity:0;}
 .tab-pill::after{left:14%; right:14%; width:auto; margin:0; bottom:-13px; height:2px; border-radius:2px;
   background:linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow:0 0 14px 2px rgba(var(--accent-rgb),.65);}
 .tab.active svg{filter:drop-shadow(0 0 6px rgba(var(--accent-rgb),.8));}
-.game-switch{background:rgba(255,255,255,.025); border-color:var(--glass-line);}
 .icon-btn{background:rgba(255,255,255,.03); border-color:var(--glass-line);}
 .icon-btn:hover{border-color:rgba(var(--accent-rgb),.45); box-shadow:0 0 0 3px rgba(var(--accent-rgb),.1);}
 
@@ -3579,8 +3553,6 @@ code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !importan
   .topbar-inner.tb-side{grid-template-columns:auto minmax(0,1fr) auto;}
   .tb-icons .tab > span{display:none;}
   .tb-icons .tab{padding:0 14px;}
-  .tb-tight .gsw-btn span{display:none;}
-  .tb-tight .gsw-btn{padding:0 10px;}
   .tb-tight .chat-chip .cc-lbl, .tb-tight .chat-chip .cc-caret, .tb-tight .sess-chip .sc-rr, .tb-tight .sess-chip svg{display:none;}
   .tb-tight .chat-chip{padding:0 11px;}
   .tb-tight .sess-chip{padding:0 10px;}
@@ -3648,6 +3620,78 @@ html.perf .egg-warp, html.perf .egg-conf{display:none;}
 }
 @media (hover:none){ .pcard::after{display:none;} }
 @media (prefers-reduced-motion:reduce){ .arena-shoot, .egg-warp, .egg-conf{display:none;} .egg .egg-card{animation:eggDrop .3s ease both !important;} }
+/* ================= Skins wie im Spiel (2.9.0-dev8) =================
+   Nutzer: „Skins-Tab an diese Anordnung anpassen, weil man das so aus dem Game kennt“. Spalten wie die Sammlung in
+   VALORANT: Pistolen | MPs + Schrotflinten + Nahkampf | Gewehre | Scharfschützen + Maschinengewehre | Karte + Sprays.
+   Alle Spalten gleich hoch, Kacheln teilen sich die Höhe (wie im Spiel). */
+.skin-cols{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)) minmax(200px, .82fr); gap:16px; align-items:stretch;}
+.skin-cols.no-ident{grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px;}
+.skin-col{display:flex; flex-direction:column; gap:10px; min-width:0; container-type:inline-size;}
+/* Schriftgröße wächst mit der Spaltenbreite - „PRÄZISIONSGEWEHRE“ passt so auch in schmale Spalten */
+.skin-cat{font-family:var(--font-display); font-style:italic; font-weight:900; font-size:min(17px, 8cqi); line-height:1.1; letter-spacing:.005em;
+  text-transform:uppercase; text-align:center; color:var(--text); margin:2px 0 4px; text-wrap:balance; overflow-wrap:anywhere;}
+.skin-col > .skin-cat:not(:first-child){margin-top:14px;}
+.skin-col .gun-card{flex:1 1 0; min-height:122px; padding:10px 12px 12px; border-radius:12px; display:flex; flex-direction:column;
+  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.018));}
+.skin-col .gun-card .gimg{flex:1 1 auto; height:auto; min-height:56px; margin:4px 0 6px; display:grid; place-items:center;}
+.skin-col .gun-card img:not(.gbuddy){max-height:66px; max-width:86%;}
+.skin-col .gun-card .gnone{color:var(--text-faint); font-size:11px;}
+.skin-col .gun-card .gfoot{min-width:0; padding-right:34px;}
+.skin-col .gun-card .gw{font-family:var(--font-body, inherit); font-weight:650; font-size:11px; letter-spacing:.08em; color:var(--text-2);}
+.skin-col .gun-card .gs{font-size:12px; font-weight:600; color:var(--text-3); margin-top:2px; line-height:1.25;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.skin-col .gun-card:hover .gs{color:var(--text);}
+.skin-col .gun-card .gbuddy{position:absolute; right:10px; bottom:10px; width:30px; height:30px; object-fit:contain; z-index:1;
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.6)); transition:transform .5s var(--spring-soft);}
+.skin-col .gun-card:hover .gbuddy{transform:rotate(-12deg) translateY(-2px);}
+.skin-col .gun-card:hover{transform:translateY(-3px);}
+.skin-col .gun-card::after{top:9px; right:9px;}
+/* Preset-Vorschau: meist nur ein paar Waffen - Kacheln nicht strecken, Spalten oben bündig */
+.skin-cols.no-ident{align-items:start;}
+.skin-cols.no-ident .skin-col .gun-card{flex:none; min-height:118px;}
+/* Karte + Sprays */
+.skin-col.ident{gap:10px;}
+.ident-blk{display:flex; flex-direction:column; gap:10px; min-width:0;}
+.ident-card{flex:1 1 auto;}
+.pc-art{position:relative; flex:1 1 auto; min-height:300px; border-radius:14px; overflow:hidden; border:1px solid var(--line-2);
+  background:#0c0d12 center/cover no-repeat; box-shadow:0 24px 50px -28px rgba(0,0,0,.9);
+  animation:cardIn .7s var(--ease) both; animation-delay:.25s;}
+.pc-art::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 22%, transparent 68%, rgba(0,0,0,.75));}
+.pc-art.empty{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));}
+.pc-lvl{position:absolute; z-index:1; top:10px; left:50%; transform:translateX(-50%); padding:3px 11px; border-radius:7px;
+  font-weight:700; font-size:12px; font-variant-numeric:tabular-nums; color:#fff; background:rgba(10,11,16,.75); border:1px solid rgba(255,255,255,.55);}
+.pc-title{position:absolute; z-index:1; left:10px; right:10px; bottom:14px; text-align:center; font-weight:700; font-size:13px;
+  color:#f3d28a; text-shadow:0 2px 8px rgba(0,0,0,.8);}
+.spray-wheel{position:relative; width:178px; aspect-ratio:1; margin:4px auto 0; border-radius:50%;
+  border:1px solid var(--line-2); background:radial-gradient(circle, rgba(255,255,255,.05) 0 30%, rgba(255,255,255,.02) 31% 100%);}
+.spray-wheel::before, .spray-wheel::after{content:""; position:absolute; left:50%; top:50%; width:118%; height:1px;
+  background:linear-gradient(90deg, transparent, var(--line-2) 18%, var(--line-2) 82%, transparent); transform:translate(-50%,-50%) rotate(45deg);}
+.spray-wheel::after{transform:translate(-50%,-50%) rotate(-45deg);}
+.spray-wheel .sw-hub{position:absolute; left:50%; top:50%; width:30%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%;
+  border:1px solid var(--line-2); background:var(--bg-2, #101117); z-index:1;}
+.spray-wheel img{position:absolute; z-index:2; width:28%; aspect-ratio:1; object-fit:contain; filter:drop-shadow(0 6px 10px rgba(0,0,0,.6));
+  transition:transform .45s var(--spring-soft);}
+.spray-wheel img:hover{transform:scale(1.12);}
+.spray-wheel .sw-n{left:36%; top:3%;} .spray-wheel .sw-s{left:36%; bottom:3%;}
+.spray-wheel .sw-w{left:3%; top:36%;} .spray-wheel .sw-e{right:3%; top:36%;}
+/* schmaler: Karte + Sprays als Zeile unter den Waffen */
+@media (max-width:1280px){
+  .skin-cols{grid-template-columns:repeat(4, minmax(0, 1fr));}
+  .skin-col.ident{grid-column:1 / -1; flex-direction:row; justify-content:center; align-items:flex-start; gap:48px; margin-top:8px;}
+  .ident-card{flex:0 0 200px;} .pc-art{flex:none; height:320px; min-height:0;}
+}
+@media (max-width:900px){
+  .skin-cols, .skin-cols.no-ident{grid-template-columns:repeat(2, minmax(0, 1fr));}
+}
+@media (max-width:520px){
+  .skin-cols{gap:10px;}
+  .skin-col .gun-card{min-height:100px;}
+  .skin-col.ident{gap:16px;}
+  .ident-card{flex:0 0 132px;} .pc-art{height:214px;}
+  .spray-wheel{width:150px;}
+}
+html.perf .pc-art{animation:none;}
+
 /* Performance-Modus: Arena aus (Bewegung stoppt der Block darunter ohnehin) */
 html.perf .arena, html.perf #arenaFx, html.perf .pcard::after, html.perf .mh-inner::before{display:none;}
 :where(html.perf) .topbar-inner::before{background:rgba(12,12,15,.97);}
@@ -3892,12 +3936,6 @@ html.perf .ctr-out{animation:none;}
     </nav>
 
     <div class="tb-right">
-      <div class="game-switch" id="gameSwitch">
-        <span class="gsw-pill" id="gswPill"></span>
-        <button class="gsw-btn" id="gswAuto" data-choice="auto" data-i18n-title="auto_detect" data-tip="Automatisch erkennen">AUTO</button>
-        <button class="gsw-btn" id="gswValorant" data-choice="valorant" data-i18n-title="show_valorant" data-tip="Valorant anzeigen">VAL</button>
-        <button class="gsw-btn" id="gswLeague" data-choice="league" data-i18n-title="show_league" data-tip="League anzeigen">LOL</button>
-      </div>
       <button type="button" class="chat-chip sess-chip" id="sessChip" aria-haspopup="dialog" aria-expanded="false" aria-controls="sessPop" hidden></button>
       <button type="button" class="chat-chip" id="chatChip" aria-haspopup="dialog" aria-expanded="false" aria-controls="chatPop" hidden></button>
       <button type="button" class="icon-btn sfx-btn" id="sfxBtn" data-i18n-title="sfx_title" data-tip="Sounds" aria-haspopup="dialog" aria-expanded="false" aria-controls="sfxPop" data-lv="2"><svg class="sfx-ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="spk" d="M11 5 6 9H3v6h3l5 4z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="mx" d="m16 9 6 6"/><path class="mx" d="m22 9-6 6"/></svg></button>
@@ -5134,7 +5172,6 @@ html.perf .ctr-out{animation:none;}
   function openSidebar(){
     sidebar.classList.add('open'); sidebarOverlay.classList.add('open');
     showSetSec(setSec);
-    moveGswPill();
   }
   function closeSidebar(){
     sidebar.classList.remove('open'); sidebarOverlay.classList.remove('open');
@@ -5750,7 +5787,10 @@ html.perf .ctr-out{animation:none;}
   // Welches Spiel gerade angezeigt wird (siehe League-Abschnitt weiter unten) —
   // hier oben deklariert, weil setConnState() das für den Status-Chip in der
   // Kopfzeile schon braucht, bevor der League-Abschnitt selbst läuft.
-  let activeGame = null, gameOverride = localStorage.getItem('vryGameOverride') || null, lolLastState = null;
+  // 2.9.0-dev8 (Nutzerwunsch): kein Umschalter Auto/VALORANT/League mehr - die App erkennt das Spiel immer selbst.
+  // gameOverride bleibt als Name (null = automatisch), eine alte Wahl aus dem Umschalter wird verworfen.
+  let activeGame = null, gameOverride = null, lolLastState = null;
+  try{ localStorage.removeItem('vryGameOverride'); }catch(e){}
 
   const statusOverlay = document.getElementById('statusOverlay');
   const statusCard = document.getElementById('statusCard');
@@ -5774,9 +5814,6 @@ html.perf .ctr-out{animation:none;}
   // statt des frueheren ⚡-Emojis, das den Kreis nicht in --red einfaerbte und
   // dessen 6px-Schwebeanimation neben der eigenen bunten Grafik kaum auffiel.
   document.getElementById('lolStatusCardIcon').innerHTML = lolBrandIcon(30);
-  document.getElementById('gswAuto').innerHTML = svgIcon('zap', 13) + '<span>AUTO</span>';
-  document.getElementById('gswValorant').innerHTML = valBrandIcon(13) + '<span>VAL</span>';
-  document.getElementById('gswLeague').innerHTML = lolBrandIcon(13) + '<span>LOL</span>';
   // Die Kopplung verwaltet nur der PC — auf dem Handy hat der Knopf nichts zu tun
   if(ON_PHONE) document.getElementById('pairBtn').hidden = true;
   // "Als App installieren" (PWA) gab es von 2.5.0-dev2 bis dev14 - auf Wunsch wieder
@@ -10409,7 +10446,8 @@ html.perf .ctr-out{animation:none;}
       (wp.data || []).forEach(w => {
         const wid = String(w.uuid).toLowerCase();
         weaponNameMap[wid] = w.displayName;
-        weaponsData[wid] = {name: w.displayName, skins: w.skins || [], icon: w.displayIcon};
+        weaponsData[wid] = {name: w.displayName, skins: w.skins || [], icon: w.displayIcon,
+                            cat: String(w.category || '').split('::').pop().toLowerCase()};
         (w.skins || []).forEach(s => {
           // Standard-Skins: valorant-api liefert als Skin-Icon nur einen X-Platzhalter,
           // das eigentliche Bild ist das normale Waffen-Icon.
@@ -10589,17 +10627,18 @@ html.perf .ctr-out{animation:none;}
     // still nach (2.5.4). Vorher lud der Reiter erst beim Anklicken, und bei
     // einer Riot-Sperre stand dann nur eine Fehlermeldung da.
     let painted = null;
-    if(!el.querySelector('.gun-grid') && currentLoadout && skinLevelMap && presetsReady){
+    if(!el.querySelector('.skin-cols') && currentLoadout && skinLevelMap && presetsReady){
       paintSkins(el, currentLoadout, false);
       painted = JSON.stringify(currentLoadout.Guns || []);
       quiet = true;
-    } else if(!quiet || !el.querySelector('.gun-grid')){
+    } else if(!quiet || !el.querySelector('.skin-cols')){
       quiet = false;
       el.innerHTML = `<div class="panel-loading">${svgIcon('loader',15,'spin')} ${t('loading_loadout')}</div>`;
     }
-    Promise.all([loadSkinData(), api('/api/loadout').catch(apiFail), loadPresets()]).then(([, j]) => {
+    Promise.all([loadSkinData(), api('/api/loadout').catch(apiFail), loadPresets(),
+                 Promise.resolve().then(loadCurrencies).catch(() => {})]).then(([, j]) => {
       if(!j.ok && currentLoadout){          // Riot zickt: der letzte Stand bleibt stehen
-        if(!el.querySelector('.gun-grid')) paintSkins(el, currentLoadout, false);
+        if(!el.querySelector('.skin-cols')) paintSkins(el, currentLoadout, false);
         toast('warn', t('toast_loadout_not_updated'), j.error || '', {id:'loadout', dur:6000});
         return;
       }
@@ -10607,6 +10646,69 @@ html.perf .ctr-out{animation:none;}
       if(painted !== null && j.ok && JSON.stringify(j.Guns || []) === painted){ currentLoadout = j; return; }
       paintSkins(el, j, quiet);
     });
+  }
+
+  // ---------- Skins wie im Spiel (2.9.0-dev8) ----------
+  // Spalten und Reihenfolge wie die Sammlung in VALORANT. Unbekannte (neue) Waffen landen über die
+  // Kategorie von valorant-api.com in ihrer Gruppe, sonst bei den Gewehren.
+  const SKIN_COLS = [
+    [['sidearm', ['Classic', 'Shorty', 'Frenzy', 'Ghost', 'Bandit', 'Sheriff']]],
+    [['smg', ['Stinger', 'Spectre']], ['shotgun', ['Bucky', 'Judge']], ['melee', ['Melee']]],
+    [['rifle', ['Bulldog', 'Guardian', 'Warden', 'Phantom', 'Vandal']]],
+    [['sniper', ['Marshal', 'Outlaw', 'Operator']], ['heavy', ['Ares', 'Odin']]],
+  ];
+  // itemMap (Buddies/Sprays/Karten) steht weiter unten im Skript - Zugriff vor der Deklaration abfangen
+  function cosm(id){ try{ return (itemMap && id && itemMap[String(id).toLowerCase()]) || null; }catch(e){ return null; } }
+  function skinTileHtml(g, i, opt){
+    const sk = skinVisual(g);
+    const wn = weaponNameMap[String(g.ID || '').toLowerCase()] || '—';
+    const bd = cosm(g.CharmLevelID) || cosm(g.CharmID);
+    const tip = (sk ? sk.name : t('skin_default')) + (sk && sk.level > 1 ? ' · Lvl ' + sk.level : '');
+    return `<div class="gun-card${opt.static ? ' static' : ''}" style="${sk && sk.tier ? `--tier:${esc(sk.tier)};` : ''}animation-delay:${Math.min(i, 22) * 26}ms;"
+        ${opt.static ? '' : `data-gun="${esc(g.ID || '')}" data-label="${esc(t('change_label'))}"`}>
+      <div class="gimg">${sk && sk.icon ? `<img src="${esc(sk.icon)}" alt="" loading="lazy">` : `<span class="gnone">${t('no_image')}</span>`}</div>
+      <div class="gfoot"><div class="gw">${esc(wn)}</div><div class="gs">${esc(tip)}</div></div>
+      ${bd && bd.icon ? `<img class="gbuddy" src="${esc(bd.icon)}" alt="" loading="lazy" data-tip="${esc(bd.name || '')}">` : ''}
+    </div>`;
+  }
+  function skinIdentHtml(j){
+    const id = j.Identity || {};
+    const card = String(id.PlayerCardID || '').toLowerCase();
+    const title = cosm(id.PlayerTitleID);
+    const lvl = !id.HideAccountLevel && id.AccountLevel ? id.AccountLevel : null;
+    const sprays = (j.Sprays || []).map(s => cosm(s.SprayLevelID) || cosm(s.SprayID))
+      .filter(s => s && s.icon).slice(0, 4);
+    const pos = ['n', 'e', 's', 'w'];
+    return `<div class="skin-col ident">
+      <div class="ident-blk ident-card"><div class="skin-cat">${t('skins_cat_card')}</div>
+        <div class="pc-art${card ? '' : ' empty'}" ${card ? `style="background-image:url('https://media.valorant-api.com/playercards/${esc(card)}/largeart.png')"` : ''}>
+          ${lvl ? `<span class="pc-lvl">${esc(lvl)}</span>` : ''}
+          ${title && title.name ? `<span class="pc-title">${esc(title.name)}</span>` : ''}
+        </div></div>
+      <div class="ident-blk ident-sprays"><div class="skin-cat">${t('sprays_label')}</div>
+        <div class="spray-wheel">${sprays.map((s, i) => `<img class="sw-${pos[i]}" src="${esc(s.icon)}" alt="" loading="lazy" data-tip="${esc(s.name || '')}">`).join('')}<i class="sw-hub"></i></div>
+      </div>
+    </div>`;
+  }
+  function skinColumnsHtml(guns, opt){
+    opt = opt || {};
+    const byName = {}, rest = [];
+    const known = new Set(SKIN_COLS.flat().flatMap(c => c[1]));
+    guns.forEach(g => {
+      const n = weaponNameMap[String(g.ID || '').toLowerCase()];
+      if(n && known.has(n)) byName[n] = g; else rest.push(g);
+    });
+    let i = 0;
+    const cols = SKIN_COLS.map(col => `<div class="skin-col">${col.map(([cat, names]) => {
+      const list = names.map(n => byName[n]).filter(Boolean);
+      rest.filter(g => {   // neue Waffe: über die Kategorie einsortieren
+        const w = weaponsData && weaponsData[String(g.ID || '').toLowerCase()];
+        return (w && w.cat === cat) || (cat === 'rifle' && !(w && w.cat && SKIN_COLS.flat().some(c => c[0] === w.cat)));
+      }).forEach(g => list.push(g));
+      if(!list.length) return '';
+      return `<div class="skin-cat">${t('skins_cat_' + cat)}</div>` + list.map(g => skinTileHtml(g, i++, opt)).join('');
+    }).join('')}</div>`).join('');
+    return `<div class="skin-cols${opt.ident ? '' : ' no-ident'}">${cols}${opt.ident ? skinIdentHtml(opt.ident) : ''}</div>`;
   }
 
   function paintSkins(el, j, quiet){
@@ -10623,19 +10725,9 @@ html.perf .ctr-out{animation:none;}
         <button class="del" data-del="${esc(name)}" data-tip="${t('delete_preset')}">${svgIcon('x',11)}</button>
       </span>`).join('') || `<span class="preset-none">${t('no_presets_saved')}</span>`;
 
-    // Waffen in Kauf-Reihenfolge (Pistolen -> Gewehre -> Messer) statt Riots zufälliger Reihenfolge
-    const wName = g => weaponNameMap[String(g.ID || '').toLowerCase()] || '?';
-    const wPos = g => { const i = WEAPON_ORDER.indexOf(wName(g)); return i === -1 ? 99 : i; };
+    // 2.9.0-dev8 (Nutzerwunsch): angeordnet wie die Sammlung im Spiel - Spalten nach Waffenart, rechts Karte + Sprays
     const currentSection = j.ok
-      ? `<div class="gun-grid">${(j.Guns || []).slice().sort((a, b) => wPos(a) - wPos(b)).map((g, i) => {
-          const sk = skinVisual(g);
-          const wn = wName(g);
-          return `<div class="gun-card" style="${sk && sk.tier ? `--tier:${esc(sk.tier)};` : ''}animation-delay:${Math.min(i, 22) * 30}ms;" data-gun="${esc(g.ID || '')}" data-label="${esc(t('change_label'))}">
-            <div class="gimg">${sk && sk.icon ? `<img src="${esc(sk.icon)}" alt="" loading="lazy">` : `<span style="color:var(--text-faint);font-size:11px;">${t('no_image')}</span>`}</div>
-            <div class="gw">${esc(wn)}${sk && sk.level > 1 ? ' · Lvl ' + sk.level : ''}</div>
-            <div class="gs">${esc(sk ? sk.name : t('default_skin'))}</div>
-          </div>`;
-        }).join('')}</div>`
+      ? skinColumnsHtml(j.Guns || [], {ident: j})
       : `<div class="panel-empty">${esc(j.error || t('loadout_unreadable'))}</div>`;
 
     el.classList.toggle('quiet', !!quiet);
@@ -10675,7 +10767,7 @@ html.perf .ctr-out{animation:none;}
     el.querySelectorAll('[data-use]').forEach(b => b.addEventListener('click', () => {
       openPresetPreview(b.getAttribute('data-use'));
     }));
-    el.querySelectorAll('.gun-card').forEach(c => c.addEventListener('click', () => {
+    el.querySelectorAll('.gun-card[data-gun]').forEach(c => c.addEventListener('click', () => {
       openSkinPicker(c.getAttribute('data-gun'));
     }));
     el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
@@ -10695,22 +10787,14 @@ html.perf .ctr-out{animation:none;}
   function openPresetPreview(name){
     const data = presets()[name];
     if(!data || !data.Guns || !skinLevelMap) return;
-    const cards = data.Guns.map(g => {
-      const sk = skinVisual(g);
-      const wn = weaponNameMap[String(g.ID || '').toLowerCase()] || '—';
-      return `<div class="gun-card static" ${sk && sk.tier ? `style="--tier:${esc(sk.tier)};"` : ''}>
-        <div class="gimg">${sk && sk.icon ? `<img src="${esc(sk.icon)}" alt="" loading="lazy">` : `<span style="color:var(--text-faint);font-size:11px;">${t('shop_no_image')}</span>`}</div>
-        <div class="gw">${esc(wn)}${sk && sk.level > 1 ? ' · Lvl ' + sk.level : ''}</div>
-        <div class="gs">${esc(sk ? sk.name : t('skin_default'))}</div>
-      </div>`;
-    }).join('');
+    const cards = skinColumnsHtml(data.Guns, {static: true});
 
     modalBox.innerHTML = `<button class="modal-close" id="modalClose">${svgIcon('x', 15)}</button>
       <div class="modal-body">
         <div class="skinpick-head"><span class="wn">${esc(name)}</span>
           <span class="cnt">${t(data.Guns.length === 1 ? 'weapon_count_1' : 'weapon_count_n', {n: data.Guns.length})}</span></div>
         <div class="preset-note">${t('preset_preview_note')}</div>
-        <div class="gun-grid">${cards}</div>
+        ${cards}
         <div class="skinpick-actions">
           <button class="pbtn go" id="presetApply">${svgIcon('check', 12)}${t('apply_btn')}</button>
           <button class="pbtn" id="presetCancel">${svgIcon('x', 12)}${t('cancel')}</button>
@@ -12125,51 +12209,14 @@ html.perf .ctr-out{animation:none;}
     call.catch(undo);
   }
 
-  // ---- Umschalter (Auto/Valorant/League) ----
-  // Bleibt immer sichtbar und bedienbar — auch wenn die automatische Erkennung
-  // (noch) keine eindeutige Antwort hat (z. B. beide Clients nur im Menü offen).
-  const GSW_PILL_CLASS = {auto:'auto', valorant:'val', league:'lol'};
-  // Pille sitzt immer unter dem gewählten Modus (Auto/Val/Lol) — ihre Farbe
-  // zeigt zusätzlich, was Auto gerade tatsächlich anzeigt (grau = noch
-  // unentschieden), statt einfach zum erkannten Spiel zu springen.
-  function gswColorKey(choice){
-    return (choice === 'auto' ? GSW_PILL_CLASS[activeGame] : GSW_PILL_CLASS[choice]) || 'auto';
-  }
-  function moveGswPill(){
-    const choice = gameOverride || 'auto';
-    const btn = document.querySelector(`#gameSwitch .gsw-btn[data-choice="${choice}"]`);
-    const pill = document.getElementById('gswPill');
-    if(!btn || !pill) return;
-    pill.style.left = btn.offsetLeft + 'px';
-    pill.style.width = btn.offsetWidth + 'px';
-    pill.className = 'gsw-pill ' + gswColorKey(choice);
-  }
+  // ---- Angezeigtes Spiel (immer automatisch erkannt, seit 2.9.0-dev8 ohne Umschalter) ----
   function applyGameView(){
-    const choice = gameOverride || 'auto';
-    const colorKey = gswColorKey(choice);
-    document.querySelectorAll('.gsw-btn').forEach(btn => {
-      const isActive = btn.getAttribute('data-choice') === choice;
-      btn.classList.toggle('active', isActive);
-      btn.classList.toggle('on-val', isActive && colorKey === 'val');
-      btn.classList.toggle('on-lol', isActive && colorKey === 'lol');
-    });
-    moveGswPill();
     const shown = gameOverride || activeGame;
     document.body.classList.toggle('lol-mode', shown === 'league');
     if(connState !== 'live') updateOverlay();
     requestAnimationFrame(() => { movePill(); moveLolPill(); });
     if(shown === 'league') startLolPoll(); else stopLolPoll();
   }
-  document.querySelectorAll('.gsw-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const c = btn.getAttribute('data-choice');
-      gameOverride = c === 'auto' ? null : c;
-      if(gameOverride) localStorage.setItem('vryGameOverride', gameOverride);
-      else localStorage.removeItem('vryGameOverride');
-      applyGameView();
-    });
-  });
-  window.addEventListener('resize', moveGswPill);
 
   // ---- Tabs (Spiel / Verlauf) ----
   const LOL_PANELS = {live:'lolContent', presets:'lolPanelPresets', history:'lolPanelHistory'};
@@ -12234,7 +12281,7 @@ html.perf .ctr-out{animation:none;}
       if(TB_LEVELS[level].includes('tb-icons')){ b.setAttribute('data-tip', name); b.setAttribute('aria-label', name); }
       else if(b.hasAttribute('data-tip')){ b.removeAttribute('data-tip'); b.removeAttribute('aria-label'); }
     });
-    if(TB_LEVELS[level].join() !== before){ movePill(); moveLolPill(); moveGswPill(); }
+    if(TB_LEVELS[level].join() !== before){ movePill(); moveLolPill(); }
     tbFitBusy = false;
   }
   window.addEventListener('resize', fitTop);
@@ -14382,7 +14429,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0-dev7";
+const CURRENT_VERSION = "2.9.0-dev8";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -15214,7 +15261,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     if(el.closest('.topbar .brand-mark')) return;            // eigener Ton (Geheimnis)
     var sw = el.closest('[role="switch"], .set-toggle');
     if(sw){ setTimeout(function(){ window.rySfx(sw.getAttribute('aria-checked') === 'true' || sw.classList.contains('on') ? 'on' : 'off'); }, 0); return; }
-    if(el.closest('#tabs .tab, #lolTabs .tab, .set-nav-btn, .gsw-pill, .game-switch button')){ window.rySfx('tab'); return; }
+    if(el.closest('#tabs .tab, #lolTabs .tab, .set-nav-btn')){ window.rySfx('tab'); return; }
     if(el.closest('.pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share')){ window.rySfx('confirm'); return; }
     if(el.closest('button, a[href], [role="button"], [role="radio"], [role="tab"], .pcard, .look-tile, .acc-sw, label')) window.rySfx('tap');
   }, true);

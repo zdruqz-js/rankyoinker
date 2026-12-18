@@ -5,9 +5,6 @@
   "locale": "de-DE",
   "strings": {
     "brand_live": "RankYoinker",
-    "auto_detect": "Automatisch erkennen",
-    "show_valorant": "Valorant anzeigen",
-    "show_league": "League anzeigen",
     "offline": "Offline",
     "pair_phone": "Handy verbinden",
     "join_discord": "Discord beitreten",
@@ -1071,6 +1068,14 @@
     "chatfx_h_sparkle": "glitzernder Text",
     "chatfx_h_dance": "tanzendes Emoticon",
     "chatfx_h_loading": "Ladebalken",
-    "chatfx_h_type": "Schreibmaschinen-Text"
+    "chatfx_h_type": "Schreibmaschinen-Text",
+    "skins_cat_sidearm": "Sekundärwaffen",
+    "skins_cat_smg": "Maschinenpistolen",
+    "skins_cat_shotgun": "Schrotflinten",
+    "skins_cat_rifle": "Sturmgewehre",
+    "skins_cat_sniper": "Präzisionsgewehre",
+    "skins_cat_heavy": "Schwere Waffen",
+    "skins_cat_melee": "Nahkampf",
+    "skins_cat_card": "Spielerkarte"
   }
 }

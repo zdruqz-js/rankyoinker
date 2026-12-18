@@ -4,9 +4,6 @@
   "locale": "ja-JP",
   "strings": {
     "brand_live": "RankYoinker",
-    "auto_detect": "自動検出",
-    "show_valorant": "Valorantを表示",
-    "show_league": "Leagueを表示",
     "offline": "オフライン",
     "pair_phone": "スマホを接続",
     "join_discord": "Discordに参加",
@@ -1070,6 +1067,14 @@
     "chatfx_h_sparkle": "キラキラ文字",
     "chatfx_h_dance": "踊る顔文字",
     "chatfx_h_loading": "ローディングバー",
-    "chatfx_h_type": "タイプライター文字"
+    "chatfx_h_type": "タイプライター文字",
+    "skins_cat_sidearm": "サイドアーム",
+    "skins_cat_smg": "サブマシンガン",
+    "skins_cat_shotgun": "ショットガン",
+    "skins_cat_rifle": "アサルトライフル",
+    "skins_cat_sniper": "スナイパーライフル",
+    "skins_cat_heavy": "ヘヴィー武器",
+    "skins_cat_melee": "近接武器",
+    "skins_cat_card": "プレイヤーカード"
   }
 }

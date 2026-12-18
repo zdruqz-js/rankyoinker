@@ -4,9 +4,6 @@
   "locale": "fr-FR",
   "strings": {
     "brand_live": "RankYoinker",
-    "auto_detect": "Détection automatique",
-    "show_valorant": "Afficher Valorant",
-    "show_league": "Afficher League",
     "offline": "Hors ligne",
     "pair_phone": "Connecter le téléphone",
     "join_discord": "Rejoindre Discord",
@@ -1070,6 +1067,14 @@
     "chatfx_h_sparkle": "Texte scintillant",
     "chatfx_h_dance": "Émoticône qui danse",
     "chatfx_h_loading": "Barre de chargement",
-    "chatfx_h_type": "Texte machine à écrire"
+    "chatfx_h_type": "Texte machine à écrire",
+    "skins_cat_sidearm": "Armes de poing",
+    "skins_cat_smg": "PM",
+    "skins_cat_shotgun": "Fusils à pompe",
+    "skins_cat_rifle": "Fusils d'assaut",
+    "skins_cat_sniper": "Fusils de sniper",
+    "skins_cat_heavy": "Armes lourdes",
+    "skins_cat_melee": "Mêlée",
+    "skins_cat_card": "Carte de joueur"
   }
 }
