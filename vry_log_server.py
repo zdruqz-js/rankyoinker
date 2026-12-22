@@ -33,10 +33,12 @@ Laeuft unsichtbar via pythonw.exe, beendet sich, wenn der Port belegt ist.
 """
 import base64
 import ctypes
+import difflib
 import glob
 import gzip
 import hashlib
 import hmac
+import http.client
 import ipaddress
 import collections
 import itertools
@@ -55,6 +57,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -706,7 +709,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.2-dev1"
+APP_VERSION = "2.9.2-dev2"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -1353,6 +1356,8 @@ def _ulog(msg):
 
 VERSION_CHECK_URL = "https://rankyoinker.de/api/version"
 GITHUB_RELEASE_BASE = "https://github.com/zdruqz-js/rankyoinker/releases/download"
+# 2.9.2-dev2: Reserve, falls GitHub nicht erreichbar ist (release-mirror.js auf rankyoinker.de). Standard bleibt GitHub.
+UPDATE_MIRROR_BASE = "https://rankyoinker.de/download/mirror"
 
 
 def _update_channel():
@@ -1695,6 +1700,36 @@ def trigger_self_update():
     return res
 
 
+def _update_fetch(url, path):
+    """Installer in Stuecken laden (die Seite zeigt den Fortschritt). Abgebrochene Downloads werfen OSError."""
+    _upd_prog.update(done=0, total=0)
+    req = urllib.request.Request(url, headers={"User-Agent": "RankYoinker-Updater"})
+    with _urlopen_public(req, timeout=30) as resp, open(path, "wb") as out:
+        try:
+            _upd_prog["total"] = int(resp.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            _upd_prog["total"] = 0
+        while True:
+            chunk = resp.read(256 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+            _upd_prog["done"] += len(chunk)
+    if _upd_prog["total"] and _upd_prog["done"] < _upd_prog["total"]:
+        raise OSError("Download unvollstaendig (%d von %d Bytes)" % (_upd_prog["done"], _upd_prog["total"]))
+
+
+def _update_mirror_ok(err):
+    """Darf nach diesem GitHub-Fehler die Reserve ran? Nur bei Ausfall/Netzproblemen. NIE bei "gibt es nicht"
+    (404) oder falschem Hash (kommt hier gar nicht an): Hash und Reserve liegen beide auf rankyoinker.de - sonst
+    koennte ein gehackter Webserver allein eine eigene Datei ausliefern."""
+    if isinstance(err, urllib.error.HTTPError):
+        return err.code in (403, 408, 429) or err.code >= 500
+    if isinstance(getattr(err, "reason", err), ssl.SSLCertVerificationError):
+        return False
+    return isinstance(err, (OSError, http.client.HTTPException))
+
+
 def _trigger_self_update():
     resolved = _resolve_official_update()
     if not resolved:
@@ -1711,19 +1746,14 @@ def _trigger_self_update():
     tmp_path = os.path.join(DATA_DIR, "rankyoinker-update.exe")
 
     try:
-        req = urllib.request.Request(download_url, headers={"User-Agent": "RankYoinker-Updater"})
-        with _urlopen_public(req, timeout=60) as resp, open(tmp_path, "wb") as out:
-            try:
-                _upd_prog["total"] = int(resp.headers.get("Content-Length") or 0)
-            except (TypeError, ValueError):
-                _upd_prog["total"] = 0
-            # in Stuecken statt resp.read() auf einmal - so sieht die Seite den Fortschritt
-            while True:
-                chunk = resp.read(256 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-                _upd_prog["done"] += len(chunk)
+        try:
+            _update_fetch(download_url, tmp_path)
+        except Exception as e:
+            if not _update_mirror_ok(e):
+                raise
+            _ulog(f"GitHub nicht erreichbar ({type(e).__name__}: {e}) - lade von der Reserve auf rankyoinker.de.")
+            _update_fetch("%s/%s" % (UPDATE_MIRROR_BASE, download_url.rsplit("/", 1)[1]), tmp_path)
+            record_feature("update_mirror")
         _ulog(f"Download erfolgreich -> {tmp_path}")
     except Exception as e:
         _ulog(f"Download fehlgeschlagen: {type(e).__name__}: {e}")
@@ -14616,8 +14646,12 @@ CHAT_IN_SHAPES = 5                            # so viele verschiedene Formen ein
 _chat_conn_seq = {"n": 0}
 
 
+_bot_stamp = {"t": 0.0}
+
+
 def _bot_message(text):
-    t = time.time() + 1
+    # mehrere Nachrichten in derselben Millisekunde (;help) haetten den gleichen Zeitstempel -> Reihenfolge offen
+    t = _bot_stamp["t"] = max(time.time() + 1, _bot_stamp["t"] + 0.01)
     stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) + ".%03d" % int((t % 1) * 1000)
     return ("<message from='%s/%s' stamp='%s' id='ry-%s' type='chat'><body>%s</body></message>"
             % (CHAT_BOT_JID, _bot_opts["resource"], stamp, secrets.token_hex(6), _xml_text(text))).encode("utf-8")
@@ -14659,6 +14693,50 @@ def _bot_text(key, **kw):
     for k, v in kw.items():
         text = text.replace("{%s}" % k, str(v))
     return text
+
+
+CHAT_DM_MAX = 380           # laengere Texte vom Kontakt auf mehrere Nachrichten verteilen
+_RE_HELP_CMD = re.compile(r"^\s*;(?:help|commands|cmds|hilfe|ry-help)\s*$", re.I)
+
+
+def _dm_pack(head, items, sep=" "):
+    """head + items auf Nachrichten bis CHAT_DM_MAX verteilen, nie mitten in einem Eintrag trennen."""
+    out, cur = [], head
+    for it in items:
+        glue = "" if not cur else (" " if cur == head else sep)
+        if cur and len(cur) + len(glue) + len(it) > CHAT_DM_MAX:
+            out.append(cur)
+            cur, glue = "", ""
+        cur += glue + it
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _is_help_cmd(stanza):
+    head_end = _start_tag_end(stanza)
+    if head_end is None or _fx_attrs(stanza[:head_end]).get("type") not in ("groupchat", "chat", "normal", None):
+        return False
+    m = _RE_BODY.search(stanza)
+    return bool(m and _RE_HELP_CMD.match(_xml_untext(m.group(1).decode("utf-8", "replace"))))
+
+
+def _chat_help_dms():
+    """Alle Befehle als DMs vom Kontakt: je Gruppe eine Nachricht, dazu Uebersetzer und Online-Status."""
+    off = _bot_text("chat_help_off")
+    out = [_bot_text("chat_help_head")]
+    mod = _chat_fx_mod()
+    if mod:
+        groups = mod.help_groups(frozenset(_chatfx_cfg()["off"]))
+        for i, (g, names) in enumerate(groups):
+            head = _lang_string("chatfx_group_" + g, g) + ":"
+            if i == 0 and not _chatfx_on():
+                head = _lang_string("chatfx_nav", "Chat animations") + " " + off + " – " + head
+            out += _dm_pack(head, names)
+    out.append(_lang_string("chattr_nav", "Chat translator") + ("" if _chattr_on() else " " + off) + ": "
+               + _bot_text("chat_help_tr"))
+    out.append(_bot_text("chat_bot_help"))
+    return out
 
 
 def _bot_command(text):
@@ -14866,6 +14944,13 @@ class _PresenceFilter:
             rep = self._bot_mention(stanza)
             if rep is not None:
                 return rep
+        if stanza.startswith(b"<message"):
+            try:
+                if _is_help_cmd(stanza):       # ;help geht immer - auch wenn Animationen/Uebersetzer aus sind
+                    self.notes.extend(_chat_help_dms())
+                    return b""
+            except Exception as e:
+                report_error("chat-help", e)
         if self.tr is not None and stanza.startswith(b"<message") and _chattr_on():
             try:
                 rep = self.tr.outgoing(stanza)
@@ -15112,10 +15197,13 @@ class _ChatConn:
                 elif cmd in CHAT_STATUSES or cmd == "status":
                     self.outbox.append(_bot_text("chat_bot_is", status=_chat["status"]))
                 else:
-                    self.outbox.append(_bot_text("chat_bot_help"))
+                    self.outbox.extend(_chat_help_dms())
             if self.fx.dms:
                 self.outbox.extend(self.fx.dms)
                 del self.fx.dms[:]
+            if self.tr.dms:
+                self.outbox.extend(self.tr.dms)
+                del self.tr.dms[:]
             if self.filt.notes:
                 self.outbox.extend(self.filt.notes)
                 del self.filt.notes[:]
@@ -15781,7 +15869,7 @@ class _ChatFx:
             return None
         name, arg = parsed
         if name == "help":
-            self.dms.append(_bot_text("chat_fx_help_dm").replace("{cmds}", mod.help_text(frozenset(cfg["off"]))))
+            self.dms.extend(_chat_help_dms())
             return b""
         cmd = mod.BY_NAME.get(name)
         if cmd is not None and cmd.text is not None:
@@ -16064,6 +16152,123 @@ def _chattr_target(cfg=None):
     return lang if lang in CHATTR_LANGS else "en"
 
 
+# ---- Sprachen fuer ";tr <sprache> text" (2.9.2-dev2) ----
+# chat_langs.json (setup/make_chat_langs.js): alle Google-Sprachen mit Namen in den 10 App-Sprachen, Eigenname und
+# passenden Laendern ("turkey" -> tr). Kuerzel gelten nur fuer die gaengigen Sprachen: sonst waere ";tr my bad"
+# Birmanisch und ";tr so what" Somali.
+CHATTR_CODE_ALIAS = {"zh": "zh-CN", "zh-cn": "zh-CN", "zh-tw": "zh-TW", "he": "iw", "jp": "ja", "kr": "ko", "cn": "zh-CN",
+                     "tw": "zh-TW", "ua": "uk", "cz": "cs", "dk": "da", "gr": "el", "vn": "vi", "br": "pt", "pt-br": "pt",
+                     "pt-pt": "pt-PT", "fr-ca": "fr-CA", "eng": "en", "ger": "de", "esp": "es", "tur": "tr", "rus": "ru",
+                     "jap": "ja", "jpn": "ja", "kor": "ko", "ita": "it", "pol": "pl"}
+CHATTR_COMMON = ("en", "de", "tr", "fr", "es", "pt", "ru", "pl", "ko", "ja", "it", "nl", "sv", "cs", "uk", "ro", "hu", "el",
+                 "fi", "da", "no", "ar", "zh-CN", "zh-TW", "th", "vi", "id", "hi", "hr", "sr")
+# Kuerzel, die am Satzanfang normale Woerter sind ("hi guys", "no rush", "he is mid", "da ist einer", "el ...") - die
+# Sprachen gehen weiter ueber den Namen (norwegian, dk, gr ...)
+CHATTR_NO_CODE = frozenset(("hi", "no", "he", "da", "el", "et"))
+CHATTR_NOT_NAMES = frozenset(("slave", "fang", "blin", "mari", "bench", "sint", "jersey", "finish", "finished", "danke"))
+_chattr_names = {"d": None}
+
+
+def _chattr_norm(s):
+    """Vergleichsform: Kleinbuchstaben ohne Akzente, Klammern und Satzzeichen (İ/ı -> i, ł -> l)."""
+    s = unicodedata.normalize("NFKD", str(s or "").casefold())
+    s = "".join(c for c in s if not ("\u0300" <= c <= "\u036f")).replace("ı", "i").replace("ł", "l")
+    return " ".join(re.sub(r"[()\[\],.:;/_’'ʼ\"-]+", " ", unicodedata.normalize("NFC", s)).split())
+
+
+def _chattr_lang_data():
+    d = _chattr_names["d"]
+    if d is not None:
+        return d
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_langs.json"), "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except Exception as e:
+        report_error("chattr", e)
+        raw = {"codes": [], "names": {}, "native": [], "regions": {}, "unknown": []}
+    codes = raw["codes"]
+    order = sorted(range(len(codes)), key=lambda i: (CHATTR_COMMON.index(codes[i]) if codes[i] in CHATTR_COMMON else 99, i))
+    find = {}
+
+    def add(name, code):
+        for part in [name] + re.split(r"[(（]", name)[:1]:
+            n = _chattr_norm(part)
+            if len(n) < (4 if n.isascii() else 2) and code not in CHATTR_COMMON or len(n) < 2 or n in CHATTR_NOT_NAMES:
+                continue
+            if n.isascii() and len(n) < 4 and n not in ("lao",):
+                continue
+            find.setdefault(n, code)
+    for i in order:
+        for col in raw["names"].values():
+            add(col[i], codes[i])
+        if raw["native"][i]:
+            add(raw["native"][i], codes[i])
+    for code, names in raw["regions"].items():
+        for n in names:
+            add(n, code)
+    for n, c in (("mandarin", "zh-CN"), ("farsi", "fa"), ("persian", "fa"), ("hebrew", "iw"), ("brazilian", "pt"),
+                 ("england", "en"), ("usa", "en"), ("america", "en"), ("holland", "nl"), ("turkiye", "tr"), ("turkey", "tr"), ("터키", "tr"),
+                 ("터키어", "tr"), ("great britain", "en"), ("uk english", "en"), ("deutschland", "de"), ("holländisch", "nl"),
+                 ("czechia", "cs"), ("czech republic", "cs"), ("tagalog", "tl"), ("flemish", "nl"), ("mexican", "es")):
+        find.setdefault(_chattr_norm(n), c)
+    unknown = {_chattr_norm(n) for n in raw["unknown"]}
+    d = {"codes": codes, "names": raw["names"], "find": find,
+         "unknown": {n for n in unknown if len(n) >= 4 and n not in find and n not in CHATTR_NOT_NAMES},
+         "fuzzy": [n for n, c in find.items() if c in CHATTR_COMMON and n.isascii() and len(n) >= 5]}
+    _chattr_names["d"] = d
+    return d
+
+
+def _chattr_lang_name(code):
+    d = _chattr_lang_data()
+    col = d["names"].get(_heartbeat_lang()) or d["names"].get("en") or []
+    try:
+        return col[d["codes"].index(code)] or code
+    except (ValueError, IndexError):
+        return code
+
+
+def _chattr_split_lang(rest):
+    """"turkish hallo" -> ("lang", "tr", "hallo"), ohne Sprache ("none", None, rest),
+    unbekannte/vertippte Sprache ("bad", <aehnlicher Name oder None>, <Wort>), "list"/leer ("list", None, "")."""
+    rest = rest.strip()
+    if not rest or _chattr_norm(rest) in ("list", "help", "langs", "languages", "language", "liste", "sprachen", "hilfe"):
+        return "list", None, ""
+    tok = rest.split()
+    d = _chattr_lang_data()
+    for n in range(min(4, len(tok)), 0, -1):    # laengster Name zuerst ("chinese traditional", "south korea")
+        code = d["find"].get(_chattr_norm(" ".join(tok[:n])))
+        if code:
+            return "lang", code, rest.split(None, n)[n].strip() if len(tok) > n else ""
+    first = tok[0].strip(":,.").lower()
+    if len(tok) > 1 and first not in CHATTR_NO_CODE and (first in CHATTR_CODES or first in CHATTR_CODE_ALIAS):
+        return "lang", CHATTR_CODE_ALIAS.get(first, first), rest.split(None, 1)[1].strip()
+    if len(tok) > 1:
+        word = _chattr_norm(tok[0])
+        for n in range(min(3, len(tok) - 1), 0, -1):
+            if _chattr_norm(" ".join(tok[:n])) in d["unknown"]:
+                return "bad", None, " ".join(tok[:n])
+        if len(word) >= 5 and word.isascii() and word not in CHATTR_NOT_NAMES:
+            near = difflib.get_close_matches(word, d["fuzzy"], 1, 0.86)
+            if near:
+                return "bad", near[0], tok[0]
+    return "none", None, rest
+
+
+def _chattr_langs_dms(full=False):
+    d = _chattr_lang_data()
+    if full:
+        col = d["names"].get(_heartbeat_lang()) or d["names"].get("en") or []
+        return _dm_pack(_bot_text("chat_tr_langs"), [n + "," for n in sorted(col, key=str.casefold)])
+    items = []
+    for c in CHATTR_COMMON:
+        name = _chattr_lang_name(c)
+        if not c.startswith("zh"):
+            name = re.split(r"\s*[(（]", name)[0]      # "Portuguese (Brazil)" -> "Portuguese"
+        items.append(name + ("," if c in CHATTR_NO_CODE else " (%s)," % c.lower()))
+    return _dm_pack(_bot_text("chat_tr_langs"), items + [_bot_text("chat_tr_more", n=max(0, len(d["codes"]) - len(items)))])
+
+
 def _chattr_base(code):
     return str(code or "").lower().split("-", 1)[0]
 
@@ -16184,6 +16389,7 @@ class _ChatTr:
         self.carry = b""
         self.down = []          # fertige Stanzas fuer den Client (eingespielte Uebersetzungen)
         self.up = []            # fertige Stanzas fuer den Server (eigene ;tr-Nachrichten)
+        self.dms = []           # DMs vom Kontakt (Sprachliste, unbekannte Sprache)
         self.room_lang = {}     # Raum -> zuletzt erkannte Fremdsprache (Ziel fuer ";tr text")
         self.lock = threading.Lock()
 
@@ -16219,15 +16425,23 @@ class _ChatTr:
         if not c:
             return None
         rest = (c.group(1) or "").strip()
-        if not rest:
-            return b""                         # nur ";tr" - nichts senden
         to = a.get("to") or ""
         room = (_fx_room(to) or to.split("/", 1)[0]) if typ == "groupchat" else to.split("/", 1)[0]
-        tok = rest.split(None, 1)
-        if len(tok) == 2 and tok[0].lower() in CHATTR_CODES:
-            target, text = tok[0].lower(), tok[1].strip()
-        else:
-            target, text = self.room_lang.get(room) or "en", rest
+        what, target, text = _chattr_split_lang(rest)
+        if what == "list":                     # ";tr" / ";tr list": Hilfe vom Kontakt, nichts senden
+            self.dms.extend([_bot_text("chat_help_tr")] + _chattr_langs_dms(full=bool(rest)))
+            return b""
+        if what == "bad":                      # unbekannte oder vertippte Sprache: lieber nichts senden als Unsinn
+            note = _bot_text("chat_tr_unknown", lang=text[:30])
+            if target:
+                note += " " + _bot_text("chat_tr_maybe", cmd=";tr " + target)
+            self.dms.extend([note] + _chattr_langs_dms())
+            return b""
+        if what == "lang" and not text:        # nur ";tr turkish"
+            self.dms.append(_bot_text("chat_tr_empty", cmd=c.group(0).strip()[:40]))
+            return b""
+        if what == "none":
+            target = self.room_lang.get(room) or "en"
         text = text[:CHATTR_MAX_LEN]
 
         def done(res):

@@ -1521,7 +1521,6 @@ for _c in COMMANDS:
         BY_NAME[_n] = _c
 
 BANNER_NAMES = ("banner", "b")
-HELP_MAX = 600         # geht nur als DM vom Kontakt an einen selbst, nie an Riot
 
 
 def catalog() -> list[dict]:
@@ -1531,16 +1530,15 @@ def catalog() -> list[dict]:
     return items
 
 
-def help_text(disabled=frozenset()) -> str:
-    """Alle aktiven Befehle; passt nicht alles hinein, endet die Liste nach einem ganzen Namen."""
-    out = "" if "banner" in disabled else ";banner <text>"
+def help_groups(disabled=frozenset()) -> list[tuple[str, list[str]]]:
+    """[(Gruppe, [";befehl", ...]), ...] aller aktiven Befehle in Listen-Reihenfolge (fuer ;help)."""
+    out: dict[str, list[str]] = {}
     for c in COMMANDS:
-        if c.name in disabled:
-            continue
-        if len(out) + len(c.name) + 2 > HELP_MAX:
-            return out + " …"
-        out += (" " if out else "") + ";" + c.name
-    return out
+        if c.name not in disabled:
+            out.setdefault(c.group, []).append(";" + c.name)
+    if "banner" not in disabled:
+        out["banner"] = [";banner <text>"]
+    return list(out.items())
 
 
 def parse(body: str, disabled=frozenset()):

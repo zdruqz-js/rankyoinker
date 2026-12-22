@@ -22,7 +22,7 @@
 ; ------------------------------------------------------------------
 
 #define MyAppName "RankYoinker"
-#define MyAppVersion "2.9.2-dev1"
+#define MyAppVersion "2.9.2-dev2"
 #define MyAppPublisher "RankYoinker"
 #define MyAppURL "https://rankyoinker.de"
 
@@ -179,6 +179,7 @@ Source: "..\il_popup.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\game_overlay.py"; DestDir: "{app}"; Flags: ignoreversion
 ; Chat-Animationen (2.7.5-dev1, Grafiken von dsk.wtf) - laedt der Dienst per Pfad
 Source: "..\chat_fx.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\chat_langs.json"; DestDir: "{app}"; Flags: ignoreversion
 ; Schriften der Website fuer das Spiel-Overlay (Inter, Inter Tight, Geist Mono - SIL OFL 1.1,
 ; erzeugt mit setup\make_overlay_fonts.py; nur fuer das Overlay geladen, nichts wird installiert)
 Source: "..\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion
