@@ -3512,7 +3512,7 @@ code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !importan
 .sfx-range:active::-webkit-slider-thumb, .sfx-range:focus-visible::-webkit-slider-thumb{transform:scale(1.22); box-shadow:0 0 0 7px rgba(var(--accent-rgb),.24), 0 3px 12px rgba(0,0,0,.6);}
 .muted .sfx-range::-webkit-slider-runnable-track, .sfx-vol.off .sfx-range::-webkit-slider-runnable-track{background:rgba(255,255,255,.22) 0 0/var(--p) 100% no-repeat, rgba(255,255,255,.08);}
 .muted .sfx-range::-webkit-slider-thumb, .sfx-vol.off .sfx-range::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(255,255,255,.08), 0 3px 10px rgba(0,0,0,.6);}
-/* Symbol: Wellen je nach Lautstärke, Kreuz bei stumm; beim Abspielen schwingen die Wellen kurz (.ping) */
+/* Symbol: Wellen je nach Lautstärke, Kreuz bei stumm (keine Animation beim Abspielen, Nutzerwunsch 2.9.1-dev2) */
 .sfx-ic path{transition:opacity .25s ease, transform .35s var(--spring); transform-box:fill-box; transform-origin:0 50%;}
 .sfx-ic .mx{opacity:0; transform:scale(.4); transform-origin:50% 50%;}
 [data-lv="1"] .sfx-ic .w2, [data-lv="0"] .sfx-ic .w2, [data-lv="m"] .sfx-ic .w2{opacity:0; transform:scale(.6);}
@@ -3520,8 +3520,6 @@ code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !importan
 [data-lv="m"] .sfx-ic .mx, [data-lv="0"] .sfx-ic .mx{opacity:1; transform:none;}
 .sfx-btn[data-lv="m"], .sfx-btn[data-lv="0"]{color:var(--text-3);}
 .sfx-btn[aria-expanded="true"]{color:var(--text); border-color:var(--accent-line); background:var(--accent-soft);}
-.sfx-btn.ping .w1{animation:sfxWave .42s ease;} .sfx-btn.ping .w2{animation:sfxWave .42s ease .06s;}
-@keyframes sfxWave{40%{transform:translateX(1.5px) scale(1.12); opacity:1;}}
 .sfx-pop{position:fixed; z-index:950; top:72px; right:22px; width:min(264px, calc(100vw - 24px)); padding:13px 14px 12px; border-radius:18px;
   background:linear-gradient(180deg, rgba(30,30,36,.94), rgba(16,16,20,.96)); border:1px solid var(--glass-line, var(--line-2));
   -webkit-backdrop-filter:blur(22px) saturate(150%); backdrop-filter:blur(22px) saturate(150%);
@@ -3542,7 +3540,7 @@ code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !importan
 .sfx-pop.muted .sfx-eq i{animation:none !important; height:3px; background:var(--text-4);}
 .sfx-pop.muted .sfx-pct{color:var(--text-3);}
 :where(html.perf) .sfx-pop{background:#18181c;}
-@media (prefers-reduced-motion: reduce){ .sfx-pop.open .sfx-eq i, .sfx-btn.ping path{animation:none;} }
+@media (prefers-reduced-motion: reduce){ .sfx-pop.open .sfx-eq i{animation:none;} }
 
 /* ---------- Kopfleiste: Tabs mittig, solange Platz ist; sonst stufenweise kompakter (fitTop, dev7) ----------
    tb-side: Tabs zwischen Logo und rechtem Block statt exakt mittig; tb-icons: Tabs nur mit Symbol (Name im Tooltip);
@@ -14621,7 +14619,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.1-dev1";
+const CURRENT_VERSION = "2.9.1-dev2";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -15439,7 +15437,6 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     last[name] = now;
     if(!ctx()) return;
     var play = function(){ try{ SND[name](AC.currentTime + .01, arg); }catch(e){} };
-    ping();
     if(AC.state === 'running') play();
     // vor dem ersten Klick ist der Audio-Kontext gesperrt: nur Klick-Töne warten auf das Entsperren,
     // sonst kämen gesammelte Töne (Toasts, Phasen) beim ersten Klick alle auf einmal
@@ -15463,12 +15460,6 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   var btn = document.getElementById('sfxBtn'), pop = document.getElementById('sfxPop'), mute = document.getElementById('sfxMute');
   var ranges = [document.getElementById('sfxRange'), document.getElementById('sfxRangeSet')].filter(Boolean);
   var pcts = [document.getElementById('sfxPopPct'), document.getElementById('sfxPctSet')].filter(Boolean);
-  var pingT = 0;
-  function ping(){
-    if(!btn) return;
-    btn.classList.remove('ping'); void btn.offsetWidth; btn.classList.add('ping');
-    clearTimeout(pingT); pingT = setTimeout(function(){ btn.classList.remove('ping'); }, 500);
-  }
   function fmt(v){
     try{ return new Intl.NumberFormat(document.documentElement.lang || undefined, {style: 'percent'}).format(v / 100); }catch(e){ return v + ' %'; }
   }
