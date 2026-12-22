@@ -3317,7 +3317,7 @@ html[data-amb="idle"]{--amb-l:var(--accent); --amb-r:color-mix(in srgb, var(--ac
 .topbar::before, .topbar::after{display:none;}
 .topbar-inner{position:relative; z-index:0; padding:0 12px 0 14px; grid-template-columns:auto minmax(0,1fr) auto;}
 .chat-chip{white-space:nowrap;}
-@media (max-width:1320px) and (min-width:861px){ .brand-word{display:none;} }
+@media (max-width:1040px) and (min-width:861px){ .brand-word{display:none;} }
 .topbar-inner::before{content:""; position:absolute; inset:0; z-index:-1; border-radius:var(--isl-r); pointer-events:none;
   background:var(--glass); border:1px solid var(--glass-line);
   -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%);
@@ -3557,6 +3557,34 @@ code, kbd, .cfx-cmdbtn b, .cfx-info-top b{font-family:var(--font-code) !importan
   .tb-tight .chat-chip{padding:0 11px;}
   .tb-tight .sess-chip{padding:0 10px;}
   .tb-tight .tb-right{gap:7px;}
+}
+
+/* ---------- Kopfleiste kompakt (2.9.1, Nutzer: „immer so lang gezogen und weird“) ----------
+   Insel nur so breit wie ihr Inhalt (fit-content), Tabs bleiben mittig. Wie auf rankyoinker.de: neutraler Schein folgt der
+   Maus (tabGlide), aktiv = kurzer Akzent-Strich, Chips/Knöpfe ohne Rahmen. fitTop rechnet mit der Breite von .topbar. */
+.tabs{background:none;}
+.tab{font-weight:600; color:var(--text-2);}
+.tab:hover, .tab.active{color:var(--text);}
+.tab.active svg{filter:none;}
+.tab::after{content:""; position:absolute; left:50%; bottom:2px; width:16px; height:2px; margin-left:-8px; border-radius:2px; background:var(--accent);
+  opacity:0; transform:scaleX(0); transition:transform .4s var(--ease), opacity .25s ease;}
+.tab.active::after{opacity:1; transform:none;}
+.tab-pill{border-radius:12px; background:rgba(255,255,255,.08); box-shadow:none; transition:left .4s var(--ease), width .4s var(--ease);}
+.tab-pill::after{content:none;}
+@media (min-width:861px){
+  :root{--topbar-h:72px;}
+  .topbar-inner{width:fit-content; max-width:100%; column-gap:32px; padding:0 12px 0 14px;}
+  .topbar-inner.tb-side{column-gap:16px;}
+  .topbar-inner::before{background:linear-gradient(180deg, rgba(24,24,29,.86), rgba(13,13,16,.84)); border-color:rgba(255,255,255,.1);
+    box-shadow:0 18px 44px -20px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);}
+  .topbar-inner::after{left:24%; right:24%; opacity:.5;}
+  .tb-right, .tb-tight .tb-right{gap:4px;}
+  .tb-right .chat-chip{margin-right:0; height:36px; border-radius:12px;}
+  .tb-right .chat-chip:not(.idle){border-color:transparent; background:transparent;}
+  .tb-right .icon-btn{border-radius:12px; border-color:transparent; background:transparent;}
+  .tb-right .chat-chip:hover, .tb-right .chat-chip[aria-expanded="true"],
+  .tb-right .icon-btn:hover, .tb-right .icon-btn[aria-expanded="true"]{background:rgba(255,255,255,.08); box-shadow:none; transform:none;}
+  .tb-right .icon-btn:hover, .tb-right .icon-btn[aria-expanded="true"]{border-color:transparent;}
 }
 
 /* ---------- Geheimnis: 3× aufs Logo oben links (dev5) ---------- */
@@ -12412,12 +12440,15 @@ html.perf .ctr-out{animation:none;}
     let level = 0;
     if(window.innerWidth > 860){
       const cs = getComputedStyle(inner);
-      const W = inner.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      const gap = parseFloat(cs.columnGap) || 16;
+      // Die Insel ist nur so breit wie ihr Inhalt - Platz gibt es so viel wie in der ganzen Leiste
+      const bar = inner.parentElement, bs = getComputedStyle(bar);
+      const W = Math.min(bar.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight), 1440)
+        - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const tabs = document.body.classList.contains('lol-mode') ? document.getElementById('lolTabs') : document.getElementById('tabs');
       const left = rowWidth(inner.querySelector('.tb-left .brand'));
       for(level = 0; level < TB_LEVELS.length; level++){
         all.forEach(c => inner.classList.toggle(c, TB_LEVELS[level].includes(c)));
+        const gap = parseFloat(getComputedStyle(inner).columnGap) || 16;
         const tw = tabs ? tabs.getBoundingClientRect().width : 0, right = rowWidth(inner.querySelector('.tb-right'));
         const fits = level === 0 ? Math.max(left, right) + gap <= (W - tw) / 2 : left + tw + right + gap * 2 + 8 <= W;
         if(fits) break;
@@ -12437,13 +12468,24 @@ html.perf .ctr-out{animation:none;}
   window.addEventListener('resize', fitTop);
   if(window.ResizeObserver){
     let tbRaf = 0;
-    const ro = new ResizeObserver(() => { cancelAnimationFrame(tbRaf); tbRaf = requestAnimationFrame(fitTop); });
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(tbRaf); tbRaf = requestAnimationFrame(() => { fitTop(); movePill(); moveLolPill(); }); });
     // jedes Element einzeln: Chips tauchen erst nach dem Laden auf, der rechte Block selbst ändert dabei seine Größe
     // nicht (der Inhalt ragt nur über) - darum nicht nur den Block beobachten
     document.querySelectorAll('.tb-right > *, #tabs, #lolTabs, .tb-left .brand > *').forEach(el => ro.observe(el));
   }
   new MutationObserver(() => requestAnimationFrame(fitTop)).observe(document.body, {attributes: true, attributeFilter: ['class']});
   setTimeout(fitTop, 0);
+  // Schein hinter den Tabs folgt der Maus und kehrt zum aktiven Tab zurück
+  [['tabs', 'tabPill', movePill], ['lolTabs', 'lolTabPill', moveLolPill]].forEach(([box, pill, back]) => {
+    const el = document.getElementById(box), pl = document.getElementById(pill);
+    if(!el || !pl) return;
+    el.addEventListener('pointerover', (e) => {
+      const b = e.pointerType !== 'touch' && e.target.closest('.tab');
+      if(!b) return;
+      pl.style.left = b.offsetLeft + 'px'; pl.style.width = b.offsetWidth + 'px';
+    });
+    el.addEventListener('pointerleave', back);
+  });
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitTop);
 
   function loadLolSelf(){
@@ -14579,7 +14621,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.0";
+const CURRENT_VERSION = "2.9.1-dev1";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
