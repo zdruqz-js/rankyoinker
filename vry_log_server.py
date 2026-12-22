@@ -38,7 +38,6 @@ import glob
 import gzip
 import hashlib
 import hmac
-import http.client
 import ipaddress
 import collections
 import itertools
@@ -709,7 +708,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.2-dev2"
+APP_VERSION = "2.9.2-dev3"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -1356,8 +1355,6 @@ def _ulog(msg):
 
 VERSION_CHECK_URL = "https://rankyoinker.de/api/version"
 GITHUB_RELEASE_BASE = "https://github.com/zdruqz-js/rankyoinker/releases/download"
-# 2.9.2-dev2: Reserve, falls GitHub nicht erreichbar ist (release-mirror.js auf rankyoinker.de). Standard bleibt GitHub.
-UPDATE_MIRROR_BASE = "https://rankyoinker.de/download/mirror"
 
 
 def _update_channel():
@@ -1700,36 +1697,6 @@ def trigger_self_update():
     return res
 
 
-def _update_fetch(url, path):
-    """Installer in Stuecken laden (die Seite zeigt den Fortschritt). Abgebrochene Downloads werfen OSError."""
-    _upd_prog.update(done=0, total=0)
-    req = urllib.request.Request(url, headers={"User-Agent": "RankYoinker-Updater"})
-    with _urlopen_public(req, timeout=30) as resp, open(path, "wb") as out:
-        try:
-            _upd_prog["total"] = int(resp.headers.get("Content-Length") or 0)
-        except (TypeError, ValueError):
-            _upd_prog["total"] = 0
-        while True:
-            chunk = resp.read(256 * 1024)
-            if not chunk:
-                break
-            out.write(chunk)
-            _upd_prog["done"] += len(chunk)
-    if _upd_prog["total"] and _upd_prog["done"] < _upd_prog["total"]:
-        raise OSError("Download unvollstaendig (%d von %d Bytes)" % (_upd_prog["done"], _upd_prog["total"]))
-
-
-def _update_mirror_ok(err):
-    """Darf nach diesem GitHub-Fehler die Reserve ran? Nur bei Ausfall/Netzproblemen. NIE bei "gibt es nicht"
-    (404) oder falschem Hash (kommt hier gar nicht an): Hash und Reserve liegen beide auf rankyoinker.de - sonst
-    koennte ein gehackter Webserver allein eine eigene Datei ausliefern."""
-    if isinstance(err, urllib.error.HTTPError):
-        return err.code in (403, 408, 429) or err.code >= 500
-    if isinstance(getattr(err, "reason", err), ssl.SSLCertVerificationError):
-        return False
-    return isinstance(err, (OSError, http.client.HTTPException))
-
-
 def _trigger_self_update():
     resolved = _resolve_official_update()
     if not resolved:
@@ -1746,14 +1713,19 @@ def _trigger_self_update():
     tmp_path = os.path.join(DATA_DIR, "rankyoinker-update.exe")
 
     try:
-        try:
-            _update_fetch(download_url, tmp_path)
-        except Exception as e:
-            if not _update_mirror_ok(e):
-                raise
-            _ulog(f"GitHub nicht erreichbar ({type(e).__name__}: {e}) - lade von der Reserve auf rankyoinker.de.")
-            _update_fetch("%s/%s" % (UPDATE_MIRROR_BASE, download_url.rsplit("/", 1)[1]), tmp_path)
-            record_feature("update_mirror")
+        req = urllib.request.Request(download_url, headers={"User-Agent": "RankYoinker-Updater"})
+        with _urlopen_public(req, timeout=60) as resp, open(tmp_path, "wb") as out:
+            try:
+                _upd_prog["total"] = int(resp.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                _upd_prog["total"] = 0
+            # in Stuecken statt resp.read() auf einmal - so sieht die Seite den Fortschritt
+            while True:
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                _upd_prog["done"] += len(chunk)
         _ulog(f"Download erfolgreich -> {tmp_path}")
     except Exception as e:
         _ulog(f"Download fehlgeschlagen: {type(e).__name__}: {e}")
