@@ -279,6 +279,15 @@ def _sp_run(*args, **kwargs):
     return subprocess.run(*args, **kwargs)
 
 
+def _ps_text(ps, timeout=10):
+    """PowerShell-Ausgabe als Text. Ohne Vorgabe schreibt PowerShell in der OEM-Codepage, Python liest aber ANSI -
+    schon ein "ue" (0x81) im Installationspfad liess das Lesen scheitern (League/Riot Client nicht erkannt)."""
+    ps = "try{[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false}catch{}; " + ps
+    return _sp_run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                   capture_output=True, encoding="utf-8", errors="replace", timeout=timeout,
+                   creationflags=CREATE_NO_WINDOW).stdout or ""
+
+
 def _sp_popen(*args, **kwargs):
     if _shutting_down():
         raise OSError("Windows faehrt herunter")
@@ -347,7 +356,7 @@ def _tasklist_pids(name):
     """Rueckfall, falls die Windows-API keine Liste liefert (bis 2.6.7 der einzige Weg)."""
     try:
         out = _sp_run(["tasklist", "/FI", "IMAGENAME eq %s" % name, "/FO", "CSV", "/NH"],
-                      capture_output=True, text=True, timeout=10,
+                      capture_output=True, text=True, errors="replace", timeout=10,
                       creationflags=CREATE_NO_WINDOW).stdout or ""
     except Exception:
         return None
@@ -697,7 +706,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.1"
+APP_VERSION = "2.9.2-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -10953,9 +10962,7 @@ def _lcu_detect():
     ps = ("Get-CimInstance Win32_Process -Filter \"Name='%s'\" | "
           "Select-Object -First 1 -ExpandProperty CommandLine" % LOL_UX_PROC)
     try:
-        out = _sp_run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                             capture_output=True, text=True, timeout=10,
-                             creationflags=CREATE_NO_WINDOW).stdout or ""
+        out = _ps_text(ps, 10)
     except Exception:
         return None
     port_m = re.search(r"--app-port=(\d+)", out)
@@ -15353,9 +15360,7 @@ def _riot_client_cmdline():
     ps = ("Get-CimInstance Win32_Process -Filter \"Name='%s'\" | "
           "ForEach-Object { $_.CommandLine }" % RIOT_CLIENT_PROC)
     try:
-        out = _sp_run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                             capture_output=True, text=True, timeout=15,
-                             creationflags=CREATE_NO_WINDOW).stdout or ""
+        out = _ps_text(ps, 15)
     except Exception:
         return None
     return out.strip()
@@ -15431,9 +15436,7 @@ def _riot_client_procs():
           "'{0}|{1}|{2}' -f $_.ProcessId, [int]((Get-Date) - $_.CreationDate).TotalSeconds, $_.CommandLine }"
           % RIOT_CLIENT_PROC)
     try:
-        out = _sp_run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                             capture_output=True, text=True, timeout=15,
-                             creationflags=CREATE_NO_WINDOW).stdout or ""
+        out = _ps_text(ps, 15)
     except Exception:
         return None
     procs = []

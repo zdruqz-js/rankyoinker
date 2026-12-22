@@ -1056,30 +1056,64 @@ RY_LOGO = [
 ]
 
 
+RY_KUNAI = [
+    "....#.........",
+    ".##.#######...",
+    "#..##########=",
+    ".##.#######...",
+    "....#.........",
+]
+
+
 def frames_ry(caption: str) -> list[Grid]:
-    """Kunai fliegt durchs Bild, dann steht das RY (wie das Logo: R mit Kunai), kurzer Blitz."""
+    """Grosser Kunai fliegt durch und zieht das RY hinter sich auf, Einschlag mit Funken; die Schleife:
+    breiter Lichtstrahl ueber das ganze Bild, dazu blitzen Funken und das Logo pulsiert."""
     w = MAX_W
-    big = scale2(RY_LOGO)
-    h = len(big) + 2
+    logo = pad(scale2(RY_LOGO), w, top=1, bottom=1)
+    h = len(logo)
+    kw = width(RY_KUNAI)
     frames: list[Grid] = []
-    for x in (-6, 2, 10, 18, 26):
-        lane = ["." * w for _ in range(h)]
-        k = shift(KUNAI, x, w)
-        mid = h // 2 - 1
-        for i, row in enumerate(k):
-            lane[mid + i] = row
-        frames.append(lane)
-    logo = pad(big, w, top=1, bottom=1)
-    frames += [invert(logo), logo]
-    # Schleife ab hier: Glanz laeuft ueber das Logo
-    for sx in (2, 9, 16, 23):
-        g = [list(r) for r in logo]
-        for y in range(h):
-            for x in (sx - y // 2, sx - y // 2 + 1):
-                if 0 <= x < w and g[y][x] == "#":
-                    g[y][x] = "+"
+    for x in (-6, 1, 8, 15, 22):
+        g = [["."] * w for _ in range(h)]
+        for y in range(h):                       # Logo entsteht hinter dem Kunai: frisch = blass, dann voll
+            for cx in range(min(w, max(0, x))):
+                if logo[y][cx] == "#":
+                    age = x - cx
+                    g[y][cx] = "+" if age <= 2 else "=" if age <= 5 else "#"
+        ky = (h - len(RY_KUNAI)) // 2
+        for dy, row in enumerate(RY_KUNAI):
+            for dx in range(-1, kw + 1):         # dunkler Rand, damit sich der Kunai von den Buchstaben abhebt
+                if 0 <= x + dx < w:
+                    g[ky + dy][x + dx] = row[dx] if 0 <= dx < kw else "."
+        for dy, n in ((0, 5), (2, 8), (4, 5)):   # Fahrtwind
+            for cx in range(x - n, x - 1):
+                if 0 <= cx < w and g[ky + dy][cx] == "." and (cx + dy) % 2:
+                    g[ky + dy][cx] = "+"
         frames.append(["".join(r) for r in g])
-    frames.append(logo)
+    glow = [r.replace("#", "=") for r in logo]
+    sparks = (((11, 1), (13, 9), (17, 6)), ((12, 4), (23, 8), (15, 10)), ((13, 0), (24, 5), (16, 8)),
+              ((11, 11), (19, 1), (22, 10)), ((12, 2), (17, 9), (24, 11)))
+
+    def lit(base: Grid, pts, beam=None) -> Grid:
+        g = [list(r) for r in base]
+        for y in range(h):
+            if beam is None:
+                break
+            for x in range(w):
+                d = x - (beam - y // 2)
+                if 0 <= d <= 4:
+                    g[y][x] = {"#": "=+.+="[d], ".": "." if d in (0, 4) else "+"}.get(g[y][x], g[y][x])
+        for x, y in pts:
+            for dx, dy, c in ((0, 0, "#"), (-1, 0, "+"), (1, 0, "+"), (0, -1, "+"), (0, 1, "+")):
+                if 0 <= x + dx < w and 0 <= y + dy < h and base[y + dy][x + dx] == ".":
+                    g[y + dy][x + dx] = c
+        return ["".join(r) for r in g]
+
+    frames += [invert(logo), lit(logo, sparks[0] + sparks[1])]
+    # Schleife ab hier (loop_from=7)
+    for i, bx in enumerate((1, 8, 15, 22)):
+        frames.append(lit(logo, sparks[i + 1], bx))
+    frames += [glow, lit(logo, sparks[0])]
     return captioned(frames, caption)
 
 
@@ -1302,9 +1336,107 @@ def _provided(name):
     return run
 
 
+# ═════════════════════════════ Mini-Emotes (mini.py, eine Chatzeile) ═════════════════════════════
+# Nur einfaches ASCII: die Chat-Schrift ist proportional und kennt viele Zeichen nicht. Kein Bild haengt an
+# fuehrenden oder doppelten Leerzeichen, die kuerzt der Chat womoeglich.
+
+EMOTES: dict[str, list[str]] = {
+    "hi": ["(^-^)/", "(^-^)-", "(^o^)/", "(^-^)- hi!", "(^o^)/ hi!"],
+    "hug": [
+        "(>^-^)> . . . . <(^-^<)",
+        "(>^-^)> . . <(^-^<)",
+        "(>^-^)><(^-^<)",
+        "(>^w^)><(^w^<) <3",
+        "* (>^w^)><(^w^<) <3 *",
+    ],
+    "kiss": ["(^-^)", "(^3^)", "(^3^) ~<3", "(^3^) ~ ~<3", "(^3^) ~ ~ ~<3", "(^w^) * <3 *"],
+    "hearts": ["<3 . . . .", "<3 <3 . . .", "<3 <3 <3 . .", "<3 <3 <3 <3 .", "<3 <3 <3 <3 <3", "* <3 <3 <3 <3 <3 *"],
+    "nya": ["=^.^= ~", "=^-^= ~~", "=^o^= ~ nya", "=^.^= ~~ nya~", "=^w^= ~ nya~ <3"],
+    "party": ["* \\(^o^)/ .", ". <(^o^)> *", "+ \\(^w^)/ +", "* ~(^o^)~ .", ". \\(^o^)/ * woo!", "* \\(^w^)/ * woo!"],
+    "shrug": ["(o_o)", "-(o_o)-", "-\\_(o_o)_/-", "-\\_(-_-)_/-", "-\\_(o_o)_/- idk"],
+    "cry": ["(._.)", "(;_;)", "(T_T) .", "(T_T) . .", "(ToT) . . .", "(T_T) . . ."],
+    "rage": ["(-_-)", "(-_-)#", "(>_<)#", "#(>o<)#", "##(>O<)## !!", "#(>o<)# !!!"],
+    "sleep": ["(-_-)", "(-_-) z", "(-o-) zZ", "(-_-) zZz", "(-o-) zZzZ", "(-_-) zZzZz"],
+    "pew": [
+        "(-_-)=> . . . . (o_o)",
+        "(-_-)=> - . . . (o_o)",
+        "(-_-)=> . . - . (O_O)",
+        "(-_-)=> . . . - (O_O)",
+        "(-_-)=> . . . . *(x_x)*",
+        "(^_^)=> . . . . (x_x) rip",
+    ],
+    "table": [
+        "(o_o) |__|",
+        "(-_-) |__|",
+        "(>_<)/ |__|",
+        "(>o<)/ ~ |--|",
+        "(>O<)/ ~ ~ |--| !!",
+        "(^_^) . . . |--|",
+    ],
+    "fish": [
+        "><(((\"> ~ ~ ~ ~ ~",
+        "~ ><(((\"> ~ ~ ~ ~",
+        "~ ~ ><(((\"> ~ o ~",
+        "~ ~ ~ ><(((\"> o ~",
+        "~ ~ ~ ~ ><(((\"> ~",
+        "~ ~ ~ ~ ~ ><(((\">",
+    ],
+    "rose": ["--", "-->--", "}-->--", "o}-->--", "@}-->--", "* @}-->-- *", "@}-->-- <3"],
+    "mouse": [
+        "=^..^= . . . . <:3 )~~",
+        "=^..^= . . . <:3 )~~~",
+        "=^o.o^= . . <:3 )~~",
+        "=^o.o^= . <:3 )~~~ !",
+        "=^o.o^= . . . <:3 )~~ !!",
+        "=^-.-^= . . . . . <:3 )~~~",
+    ],
+    "shark": [
+        "~\\o/~~~~~~/\\~",
+        "~\\o/~~~~/\\~~~",
+        "~\\o/~~/\\~~~~~",
+        "~\\o/~/\\~~~~~~ !!",
+        "~~/\\~~~~~~~~~",
+        "~~~~~/\\~~~~~~ burp",
+    ],
+    "crab": ["(V)(o,,o)(V)", "(v)(o,,o)(V)", "(V)(o,,o)(v)", "(V)(^,,^)(V)", "(v)(^,,^)(v)"],
+    "worm": ["_____0>", "_/\\___0>", "__/\\__0>", "___/\\_0>", "_/\\_/\\_0>"],
+    "spider": ["/\\(oo)/\\", "//(oo)\\\\", "/\\(OO)/\\", "//(OO)\\\\", "/\\(oo)/\\ boo"],
+    "monkey": ["@('_')@", "@(o_o)@", "@(-_-)@", "@(^o^)@ ooh", "@(^O^)@ ooh aah"],
+    "pig": ["^(*(oo)*)^", "^(-(oo)-)^", "^(*(oo)*)^ oink", "^(^(oo)^)^ oink oink"],
+    "robot": ["d[ o_o ]b", "d[ o_O ]b beep", "d[ O_o ]b boop", "d[ -_- ]b beep", "d[ ^_^ ]b boop"],
+    "vibe": ["d(-_-)b", "~ d(-_-)b", "d(-_-)b ~", "~ d(^_^)b ~", "~~ d(^o^)b ~~"],
+    "rock": ["\\m/(-_-)\\m/", "\\m/(>_<)\\m/", "* \\m/(>o<)\\m/ *", "\\m/(>_<)\\m/", "* \\m/(^o^)\\m/ *"],
+    "punch": [
+        "(Q'-') . . . . (o_o)",
+        "(Q'-')=O . . . (o_o)",
+        "(Q'-')===O . . (O_O)",
+        "(Q'-')======O*(>_<)",
+        "(Q'-') . . . . *(x_x)*",
+        "\\(^-^)/ . . . . (x_x) KO",
+    ],
+    "sword": [
+        "o==[]",
+        "o==[]::::",
+        "o==[]::::::::",
+        "o==[]::::::::::::>",
+        "o==[]::::::::::::> *",
+        "* o==[]::::::::::::> *",
+    ],
+    "coffee": ["c[_]", "c[_] ~", "c[_] ~ ~", "(-_-)c[_] ~", "(^_^)c[_] ~ ahh"],
+}
+
+
+def _mini(name: str) -> Callable[[str], list[str]]:
+    def build(caption: str) -> list[str]:
+        tail = f" {caption.strip()[:40]}" if caption.strip() else ""
+        return [f + tail for f in EMOTES[name]]
+
+    return build
+
+
 COMMANDS: list[Command] = [
     # RankYoinker
-    Command("ry", "RankYoinker logo with a kunai", lambda a, r: frames_ry(a), aliases=("rankyoinker", "yoink"), group="ry", loop_from=7),
+    Command("ry", "RankYoinker logo with a kunai", lambda a, r: frames_ry(a), aliases=("rankyoinker", "yoink"), delay=0.45, group="ry", loop_from=7),
     Command("defuse", "spike defuse bar (;defuse NT)", lambda a, r: frames_defuse(a.upper()), aliases=("def",), delay=0.7, group="ry", loop_from=ONCE),
     Command("ult", "ult points filling up (;ult 7)", lambda a, r: frames_ult(a), aliases=("ulti",), delay=0.5, group="ry", loop_from=ONCE),
     Command("op", "Operator scope, one tap", lambda a, r: frames_op(a.upper()), aliases=("operator", "awp"), delay=0.55, group="ry", loop_from=ONCE),
@@ -1344,13 +1476,41 @@ COMMANDS: list[Command] = [
     Command("radar", "radar sweep", lambda a, r: frames_radar(a), aliases=("scan",), group="art"),
     Command("hp", "health bar draining", lambda a, r: frames_hp(a), aliases=("health",), delay=0.7, group="art", loop_from=ONCE),
     Command("clutch", "flashing 1vN (;clutch 3)", lambda a, r: frames_clutch(a), sample_arg="4", group="art"),
+    # Mini-Emotes
+    Command("hi", "waves hello", line=_mini("hi"), aliases=("hello",), group="mini", loop_from=1),
+    Command("hug", "two friends hugging", line=_mini("hug"), group="mini", loop_from=3),
+    Command("kiss", "blows a kiss", line=_mini("kiss"), aliases=("mwah",), group="mini", loop_from=ONCE),
+    Command("hearts", "row of hearts", line=_mini("hearts"), group="mini"),
+    Command("nya", "tiny cat", line=_mini("nya"), aliases=("neko",), group="mini"),
+    Command("dance", "dancing emoticon", line=_build_dance_frames, group="mini"),
+    Command("party", "celebrating", line=_mini("party"), aliases=("yay",), group="mini"),
+    Command("shrug", "shrugs", line=_mini("shrug"), aliases=("idk",), group="mini", loop_from=2),
+    Command("cry", "crying", line=_mini("cry"), aliases=("sad",), group="mini", loop_from=2),
+    Command("rage", "getting angrier", line=_mini("rage"), aliases=("mad",), group="mini", loop_from=2),
+    Command("sleep", "falls asleep", line=_mini("sleep"), aliases=("zzz", "afk"), group="mini", loop_from=1),
+    Command("pew", "shoots someone", line=_mini("pew"), aliases=("shoot",), group="mini", loop_from=ONCE),
+    Command("table", "flips a table", line=_mini("table"), aliases=("tableflip",), group="mini", loop_from=ONCE),
+    Command("fish", "swimming fish", line=_mini("fish"), group="mini"),
+    Command("rose", "growing rose", line=_mini("rose"), aliases=("flower",), group="mini", loop_from=ONCE),
+    Command("mouse", "mouse escaping a cat", line=_mini("mouse"), group="mini", loop_from=ONCE),
+    Command("shark", "shark attack", line=_mini("shark"), group="mini", loop_from=ONCE),
+    Command("crab", "snapping crab", line=_mini("crab"), group="mini"),
+    Command("worm", "inching worm", line=_mini("worm"), group="mini"),
+    Command("spider", "creepy spider", line=_mini("spider"), group="mini"),
+    Command("monkey", "cheeky monkey", line=_mini("monkey"), aliases=("ape",), group="mini"),
+    Command("pig", "oinking pig", line=_mini("pig"), aliases=("oink",), group="mini"),
+    Command("robot", "beeping robot", line=_mini("robot"), aliases=("beep",), group="mini"),
+    Command("vibe", "listening to music", line=_mini("vibe"), aliases=("music",), group="mini"),
+    Command("rock", "rock on", line=_mini("rock"), aliases=("metal",), group="mini"),
+    Command("punch", "knocks someone out", line=_mini("punch"), aliases=("ko",), group="mini", loop_from=ONCE),
+    Command("sword", "draws a sword", line=_mini("sword"), aliases=("blade",), group="mini", loop_from=ONCE),
+    Command("coffee", "coffee break", line=_mini("coffee"), aliases=("brb",), group="mini", loop_from=ONCE),
     # Spiele
     Command("dice", "roll a die", lambda a, r: _first(frames_dice(a, r)), aliases=("roll",), group="games", loop_from=ONCE),
     Command("coin", "flip a coin", lambda a, r: _first(frames_coin(a, r)), aliases=("flipcoin",), group="games", loop_from=ONCE),
     Command("8ball", "answers a yes/no question", text=lambda a, r: f"(8) {r.choice(_8BALL)}", group="games"),
     # einzeilige Effekte
     Command("sparkle", "sparkly text", line=_build_sparkle_frames, group="text"),
-    Command("dance", "dancing emoticon", line=_build_dance_frames, group="text"),
     Command("loading", "loading bar", line=_build_loading_frames, aliases=("load",), group="text", loop_from=ONCE),
     Command("type", "typewriter text", line=_build_typewriter_frames, delay=0.45, group="text", loop_from=ONCE),
 ]
@@ -1361,6 +1521,7 @@ for _c in COMMANDS:
         BY_NAME[_n] = _c
 
 BANNER_NAMES = ("banner", "b")
+HELP_MAX = 600         # geht nur als DM vom Kontakt an einen selbst, nie an Riot
 
 
 def catalog() -> list[dict]:
@@ -1371,8 +1532,15 @@ def catalog() -> list[dict]:
 
 
 def help_text(disabled=frozenset()) -> str:
-    names = " ".join(";" + c.name for c in COMMANDS if c.name not in disabled)
-    return (";banner <text> " + names)[:480]
+    """Alle aktiven Befehle; passt nicht alles hinein, endet die Liste nach einem ganzen Namen."""
+    out = "" if "banner" in disabled else ";banner <text>"
+    for c in COMMANDS:
+        if c.name in disabled:
+            continue
+        if len(out) + len(c.name) + 2 > HELP_MAX:
+            return out + " …"
+        out += (" " if out else "") + ";" + c.name
+    return out
 
 
 def parse(body: str, disabled=frozenset()):
@@ -1417,7 +1585,13 @@ def plan(name: str, arg: str, *, loops: int = 2, speed: str = "normal", rng: ran
         return [(t[:480], 0.0)] if t else None
     if c.line is not None:
         frames = _looped(c.line(arg), loops, c.loop_from)
-        return [(f, d) for f in frames] if frames else None
+        if not frames:
+            return None
+        out = [(f, d) for f in frames]
+        if len(out) > 1:                   # wie _multi: das letzte Bild erscheint erst, wenn noch eine Aenderung folgt
+            out[-1] = (frames[-1], min(d, 0.4))
+            out.append((nudge(frames[-1]), 0.0))
+        return out
     frames = c.build(arg, rng) if c.build else []
     if not frames and arg:
         frames = c.build("", rng)          # Text passt nicht ins Bild -> ohne Text spielen
