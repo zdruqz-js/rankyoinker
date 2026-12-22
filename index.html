@@ -5788,6 +5788,7 @@ html.perf .ctr-out{animation:none;}
     return IMG_BASE + '/img?u=' + encodeURIComponent(u).replace(/['()*!]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
   }
   // Original-Adresse eines /img-Links (fuer den Rueckfall direkt vom CDN)
+  window.imgOrig = imgOrig;   // onerror="…" im HTML läuft global und fand die Funktion sonst nicht
   function imgOrig(u){
     const m = /\/img\?u=([^&]+)/.exec(u || '');
     if(!m) return u;
@@ -14619,7 +14620,7 @@ html.perf .ctr-out{animation:none;}
 // Bump CURRENT_VERSION in jedem neu gebauten Release - einzige Stelle dafür,
 // wird unten sowohl für den Update-Check als auch für die Versionsanzeige
 // im Einstellungen-Panel verwendet.
-const CURRENT_VERSION = "2.9.1-dev3";
+const CURRENT_VERSION = "2.9.1-dev4";
 document.getElementById("settingsVersion").textContent = "Version " + CURRENT_VERSION;
 document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
 (function(){   // Dev-Build oder Stable neben der Version (Einstellungen -> Info)
@@ -15355,7 +15356,7 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
   "use strict";
   var AC = null, OUT = null, last = {};
   var OLD_VOL = {1: 30, 2: 60, 3: 100};
-  var GESTURE = {tap: 1, card: 1, tab: 1, on: 1, off: 1, confirm: 1, open: 1, close: 1, egg: 1, egghint: 1, success: 1};
+  var GESTURE = {tab: 1, on: 1, off: 1, confirm: 1, open: 1, close: 1, egg: 1, egghint: 1, success: 1};
   function enabled(){ try{ return localStorage.getItem('ry_sfx') !== '0'; }catch(e){ return true; } }
   function pct(){
     var v = null;
@@ -15408,8 +15409,9 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     src.connect(bp); bp.connect(gn); gn.connect(OUT); src.start(t); src.stop(t + dur + .02);
   }
   // Alle Töne seit 2.9.1-dev3 aus denselben Bausteinen wie Spielerkarte auf/zu (Nutzer: „richtig geil und passend“, der Rest
-  // klang „viel zu sehr ai“): Luftzug (air/whoosh) + leiser tiefer Ton, Anschlag (knock) statt Piepser. Keine Glocken/Tonleitern.
-  // open, close und card NICHT ändern.
+  // klang „viel zu sehr ai“): nur Luftzug (air/whoosh) + leiser Gleitton. Normale Klicks sind seit dev4 still
+  // (Nutzer: „mach die klick sounds allgemein weg“). Keine Klick-/Anschlag-/Glockentöne.
+  // open und close NICHT ändern.
   function air(t, dur, f1, f2, g, q){                       // wie whoosh, aber beliebig lang und mit früherem oder spätem Höhepunkt (q 0..1)
     whooshBuf();
     var src = AC.createBufferSource(), bp = AC.createBiquadFilter(), gn = AC.createGain();
@@ -15418,33 +15420,23 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + dur * (q || .35)); gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
     src.connect(bp); bp.connect(gn); gn.connect(OUT); src.start(t, Math.random() * .3); src.stop(t + dur + .02);
   }
-  function knock(t, f, dur, g){                             // weicher Anschlag: tiefer Körper + ganz kurzes Rauschen
-    tone(t, f, dur, {f2: f * .5, glide: dur * .6, a: .003, g: g});
-    air(t, .03, f * 9, f * 5, g * .55, .12);
-  }
-  function pad(t, f, dur, g){ tone(t, f, dur, {a: dur * .3, g: g, lp: 1200, type: 'triangle'}); }  // weicher Schweif, blendet langsam ein
   var SND = {
     open: function(t){ whoosh(t, .24, 380, 2600, .11); tone(t + .03, 520, .18, {f2: 780, g: .05}); },
     close: function(t){ whoosh(t, .2, 2400, 420, .08); tone(t, 700, .14, {f2: 470, g: .04}); },
-    card: function(t){ tone(t, 1500, .05, {f2: 950, g: .1}); },
-    tap: function(t){ knock(t, 260, .06, .1); },
     tab: function(t){ air(t, .13, 500, 1900, .08); tone(t + .01, 390, .11, {f2: 520, g: .045}); },
-    on: function(t){ knock(t, 240, .06, .09); air(t + .02, .14, 600, 2400, .07); tone(t + .02, 420, .13, {f2: 640, g: .05}); },
-    off: function(t){ knock(t, 240, .06, .08); air(t + .02, .13, 2000, 500, .06); tone(t + .02, 560, .13, {f2: 360, g: .045}); },
-    confirm: function(t){ knock(t, 170, .13, .13); air(t + .01, .24, 450, 3000, .1); tone(t + .03, 440, .2, {f2: 660, g: .05}); },
-    success: function(t){ air(t, .32, 420, 3200, .15, .45); tone(t + .02, 440, .26, {f2: 660, g: .07}); pad(t + .12, 660, .42, .05); },
-    info: function(t){ air(t, .22, 700, 1700, .11); tone(t + .02, 520, .24, {f2: 585, g: .07}); },
-    warn: function(t){ knock(t, 220, .13, .11); air(t, .18, 1500, 700, .06); knock(t + .17, 220, .16, .11); },
-    error: function(t){ knock(t, 170, .16, .12); air(t, .32, 1700, 260, .09, .2); knock(t + .15, 120, .26, .14); },
-    match: function(t){ air(t, .5, 260, 3400, .13, .8); knock(t + .44, 150, .4, .17); tone(t + .1, 300, .42, {f2: 600, a: .2, g: .05}); pad(t + .46, 440, .6, .04); },
-    live: function(t){ air(t, .3, 300, 2200, .1, .8); knock(t + .26, 120, .5, .2); air(t + .28, .5, 1800, 300, .06, .08); },
-    win: function(t){ air(t, .6, 260, 4200, .12, .7); tone(t + .05, 330, .5, {f2: 660, a: .15, g: .05}); knock(t + .46, 140, .4, .15); pad(t + .48, 330, 1.1, .05); pad(t + .52, 495, 1.1, .035); },
-    loss: function(t){ air(t, .6, 2200, 220, .1, .2); tone(t + .03, 420, .55, {f2: 210, g: .055}); knock(t + .34, 110, .45, .13); },
-    egg: function(t){
-      air(t, 1, 200, 5200, .15, .85); tone(t, 110, .95, {f2: 440, a: .4, g: .08}); knock(t + .9, 130, .7, .2);
-      air(t + .92, .9, 3600, 300, .08, .06); pad(t + .92, 330, 1.6, .05); pad(t + .96, 495, 1.6, .035);
-    },
-    egghint: function(t, n){ knock(t, 200 + n * 50, .08, .13); air(t, .12 + n * .03, 500, 1400 + n * 700, .07); }
+    on: function(t){ air(t, .16, 600, 2400, .085); tone(t + .01, 420, .14, {f2: 640, g: .04}); },
+    off: function(t){ air(t, .15, 2000, 500, .075); tone(t + .01, 560, .13, {f2: 360, g: .035}); },
+    confirm: function(t){ air(t, .26, 420, 3000, .13); tone(t + .03, 440, .2, {f2: 660, g: .05}); },
+    success: function(t){ air(t, .36, 400, 3400, .15, .5); tone(t + .04, 440, .3, {f2: 700, g: .05}); },
+    info: function(t){ air(t, .24, 600, 1800, .12); tone(t + .02, 480, .2, {f2: 600, g: .045}); },
+    warn: function(t){ air(t, .16, 1700, 700, .13); air(t + .17, .2, 1700, 600, .13); },
+    error: function(t){ air(t, .4, 2000, 240, .17, .2); tone(t + .02, 380, .3, {f2: 200, g: .055}); },
+    match: function(t){ air(t, .55, 260, 3600, .2, .75); air(t + .42, .5, 2600, 400, .12, .15); tone(t + .1, 300, .42, {f2: 600, a: .2, g: .05}); },
+    live: function(t){ air(t, .32, 300, 2600, .19, .8); air(t + .26, .6, 1800, 220, .18, .1); },
+    win: function(t){ air(t, .6, 260, 4200, .19, .65); air(t + .45, .8, 3800, 900, .1, .2); tone(t + .05, 330, .55, {f2: 660, a: .15, g: .05}); },
+    loss: function(t){ air(t, .7, 2200, 200, .18, .2); tone(t + .03, 420, .55, {f2: 210, g: .05}); },
+    egg: function(t){ air(t, 1, 200, 5200, .22, .85); air(t + .9, 1, 4000, 260, .18, .08); tone(t, 110, .95, {f2: 440, a: .4, g: .07}); },
+    egghint: function(t, n){ air(t, .14 + n * .03, 500, 1400 + n * 700, .12); }
   };
   window.rySfx = function(name, arg){
     if(!enabled() || !SND[name] || pct() <= 0) return;
@@ -15468,8 +15460,6 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     if(sw){ setTimeout(function(){ window.rySfx(sw.getAttribute('aria-checked') === 'true' || sw.classList.contains('on') ? 'on' : 'off'); }, 0); return; }
     if(el.closest('#tabs .tab, #lolTabs .tab, .set-nav-btn')){ window.rySfx('tab'); return; }
     if(el.closest('.pbtn.go, .btn-gold, .queue-btn, .btn-lock, .rp-share')){ window.rySfx('confirm'); return; }
-    if(el.closest('.pcard, #modalClose')){ window.rySfx('card'); return; }   // gehört zu open/close, bleibt wie es war
-    if(el.closest('button, a[href], [role="button"], [role="radio"], [role="tab"], .look-tile, .acc-sw, label')) window.rySfx('tap');
   }, true);
 
   // ---- Knopf oben + Panel + Einstellungen: stumm und Lautstärke 0–100 % (alles bleibt gleich, egal wo man es ändert) ----
@@ -15498,11 +15488,11 @@ document.getElementById("setRailVer").textContent = "v" + CURRENT_VERSION;
     try{ localStorage.setItem('ry_sfx_pct', v); }catch(e){}
     if(v > 0 && !enabled()) setOn(true);                        // Regler hochziehen hebt Stumm auf
     paintSet();
-    if(probe && v > 0){ clearTimeout(probeT); probeT = setTimeout(function(){ window.rySfx(probe); }, probe === 'tap' ? 0 : 60); }
+    if(probe && v > 0){ clearTimeout(probeT); probeT = setTimeout(function(){ window.rySfx(probe); }, 60); }
   }
   if(tg) tg.addEventListener('click', function(){ setOn(!enabled()); });
   ranges.forEach(function(r){
-    r.addEventListener('input', function(){ setPct(r.value, 'tap'); });
+    r.addEventListener('input', function(){ setPct(r.value); });   // beim Ziehen still, Probe beim Loslassen
     r.addEventListener('change', function(){ setPct(r.value, 'success'); });
   });
   if(mute) mute.addEventListener('click', function(){
