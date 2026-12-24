@@ -12,10 +12,10 @@ Plus instalock, auto pick, matchup builds, skins and your shop. One app for VALO
 [![Latest release](https://img.shields.io/github/v/release/zdruqz-js/rankyoinker?label=release&color=d8b87c&labelColor=18181c)](https://github.com/zdruqz-js/rankyoinker/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/zdruqz-js/rankyoinker/build-release.yml?label=build&labelColor=18181c)](https://github.com/zdruqz-js/rankyoinker/actions/workflows/build-release.yml)
 [![Downloads](https://img.shields.io/github/downloads/zdruqz-js/rankyoinker/total?label=downloads&color=3ddc84&labelColor=18181c)](https://github.com/zdruqz-js/rankyoinker/releases)
-[![Discord](https://img.shields.io/discord/1547138804996112395?label=discord&logo=discord&logoColor=white&color=5865f2&labelColor=18181c)](https://rankyoinker.de/discord)
+[![Discord](https://img.shields.io/discord/1547138804996112395?label=discord&logo=discord&logoColor=white&color=5865f2&labelColor=18181c)](https://rankyoinker.de/discord?from=readme)
 [![License: ISC](https://img.shields.io/badge/license-ISC-a9a9a2?labelColor=18181c)](setup/VRY-LICENSE.txt)
 
-### [Download](https://rankyoinker.de/download) &nbsp;·&nbsp; [Website](https://rankyoinker.de) &nbsp;·&nbsp; [Live&nbsp;preview](https://rankyoinker.de/demo/) &nbsp;·&nbsp; [Discord](https://rankyoinker.de/discord)
+### [Download](https://rankyoinker.de/download) &nbsp;·&nbsp; [Website](https://rankyoinker.de) &nbsp;·&nbsp; [Live&nbsp;preview](https://rankyoinker.de/demo/) &nbsp;·&nbsp; [Discord](https://rankyoinker.de/discord?from=readme)
 
 <sub>Windows 10/11 &nbsp;·&nbsp; free,&nbsp;no&nbsp;ads &nbsp;·&nbsp; open&nbsp;source &nbsp;·&nbsp; 10&nbsp;languages</sub>
 
@@ -147,7 +147,7 @@ Not included: the embedded Python runtime (`.pyd`, `.dll`, `python.exe`; the sto
 
 ## Translations
 
-Each language lives in [`lang/<code>.json`](lang) (about 500 strings) with the shape `{ "code", "label", "reviewedBy", "locale", "strings" }`. To fix or review a translation, edit the file and open a pull request. Once a native speaker confirms it, their name goes into `reviewedBy` and shows up as a ✓ in the language picker. The website texts aren't in this repo; if you'd like to review those too, say hi on [Discord](https://rankyoinker.de/discord).
+Each language lives in [`lang/<code>.json`](lang) (about 500 strings) with the shape `{ "code", "label", "reviewedBy", "locale", "strings" }`. To fix or review a translation, edit the file and open a pull request. Once a native speaker confirms it, their name goes into `reviewedBy` and shows up as a ✓ in the language picker. The website texts aren't in this repo; if you'd like to review those too, say hi on [Discord](https://rankyoinker.de/discord?from=readme).
 
 ## License and credits
 

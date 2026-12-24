@@ -38,6 +38,7 @@ from pypresence.exceptions import DiscordNotFound, InvalidID, PipeClosed
 RPC_STRINGS: Dict[str, Dict[str, str]] = {
     "de": {
         "whats_this": "Was ist das? 👀",
+        "join_discord": "Discord beitreten",
         "in_party": "In einer Party ({size} von {max})",
         "open_party": "Offene Party",
         "closed_party": "Geschlossene Party",
@@ -51,6 +52,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "en": {
         "whats_this": "What's that? 👀",
+        "join_discord": "Join Discord",
         "in_party": "In a party ({size} of {max})",
         "open_party": "Open party",
         "closed_party": "Closed party",
@@ -64,6 +66,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "pl": {
         "whats_this": "Co to jest? 👀",
+        "join_discord": "Dołącz do Discorda",
         "in_party": "W drużynie ({size} z {max})",
         "open_party": "Otwarta drużyna",
         "closed_party": "Zamknięta drużyna",
@@ -77,6 +80,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "fr": {
         "whats_this": "C'est quoi ? 👀",
+        "join_discord": "Rejoindre Discord",
         "in_party": "En groupe ({size} sur {max})",
         "open_party": "Groupe ouvert",
         "closed_party": "Groupe fermé",
@@ -90,6 +94,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "es": {
         "whats_this": "¿Qué es esto? 👀",
+        "join_discord": "Unirse a Discord",
         "in_party": "En un grupo ({size} de {max})",
         "open_party": "Grupo abierto",
         "closed_party": "Grupo cerrado",
@@ -103,6 +108,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "tr": {
         "whats_this": "Bu ne? 👀",
+        "join_discord": "Discord'a katıl",
         "in_party": "Bir toplulukta ({size}/{max})",
         "open_party": "Açık topluluk",
         "closed_party": "Kapalı topluluk",
@@ -116,6 +122,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "ko": {
         "whats_this": "이게 뭐야? 👀",
+        "join_discord": "Discord 참여",
         "in_party": "파티 중 ({size}/{max})",
         "open_party": "열린 파티",
         "closed_party": "닫힌 파티",
@@ -129,6 +136,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "pt": {
         "whats_this": "O que é isso? 👀",
+        "join_discord": "Entrar no Discord",
         "in_party": "Em um grupo ({size} de {max})",
         "open_party": "Grupo aberto",
         "closed_party": "Grupo fechado",
@@ -142,6 +150,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "ru": {
         "whats_this": "Что это? 👀",
+        "join_discord": "Зайти в Discord",
         "in_party": "В группе ({size} из {max})",
         "open_party": "Открытая группа",
         "closed_party": "Закрытая группа",
@@ -155,6 +164,7 @@ RPC_STRINGS: Dict[str, Dict[str, str]] = {
     },
     "ja": {
         "whats_this": "これは何？👀",
+        "join_discord": "Discordに参加",
         "in_party": "パーティー中（{size}/{max}）",
         "open_party": "オープンパーティー",
         "closed_party": "クローズドパーティー",
@@ -469,7 +479,9 @@ class Rpc:
         self._last_sent_payload = None  # Forces a full resend on reconnect
 
     def _finalize_payload(self, dynamic: Dict[str, Any]) -> Dict[str, Any]:
-        buttons = {"buttons": [{"label": _rpc_strings()["whats_this"], "url": "https://rankyoinker.de"}]}
+        S = _rpc_strings()
+        buttons = {"buttons": [{"label": S["whats_this"], "url": "https://rankyoinker.de"},
+                               {"label": S["join_discord"], "url": "https://rankyoinker.de/discord?from=app-status"}]}
         merged = {**self._base_payload, **buttons, **dynamic}
         return {k: v for k, v in merged.items() if v is not None}
 
