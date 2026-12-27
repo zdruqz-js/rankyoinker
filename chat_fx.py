@@ -1257,7 +1257,15 @@ def nudge(payload: str) -> str:
     return payload + " "
 
 
-BANNER_SPEEDS = {"slow": (2, 0.5), "normal": (3, 0.4), "fast": (4, 0.35)}
+def settle(out: list, last: str) -> None:
+    """Abschluss: letztes Bild + Kopie, kurz darauf beides noch einmal. Kommt ein aelteres Bild verspaetet an,
+    bliebe die Nachricht sonst darauf stehen ("love you jett" endete auf "ve you")."""
+    out[-1] = (last, min(out[-1][1], 0.4))
+    out += [(nudge(last), SETTLE), (last, 0.4), (nudge(last), 0.0)]
+
+
+SETTLE = 1.2
+BANNER_SPEEDS = {"slow": (2, 0.6), "normal": (3, 0.5), "fast": (4, 0.4)}
 SPEED_FACTOR = {"slow": 1.25, "normal": 1.0, "fast": 0.8}
 MAX_EDITS = 40
 BANNER_MAX_EDITS = 16
@@ -1587,8 +1595,7 @@ def plan(name: str, arg: str, *, loops: int = 2, speed: str = "normal", rng: ran
             return None
         out = [(f, d) for f in frames]
         if len(out) > 1:                   # wie _multi: das letzte Bild erscheint erst, wenn noch eine Aenderung folgt
-            out[-1] = (frames[-1], min(d, 0.4))
-            out.append((nudge(frames[-1]), 0.0))
+            settle(out, frames[-1])
         return out
     frames = c.build(arg, rng) if c.build else []
     if not frames and arg:
@@ -1620,8 +1627,7 @@ def _multi(frames_rows: list[list[str]], delay: float):
         return None
     out = [(pack_rows(rows), delay) for rows in frames_rows]
     if len(out) > 1:
-        out.append((nudge(out[-1][0]), 0.0))
-        out[-2] = (out[-2][0], min(delay, 0.4))
+        settle(out, out[-1][0])
     return out
 
 

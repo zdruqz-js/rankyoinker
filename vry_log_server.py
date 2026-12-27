@@ -708,7 +708,7 @@ def _follow_valorant():
 # fuer die Offenlegung dieser zusaetzlichen Kategorie.
 # Von Hand mit CURRENT_VERSION (index.html) und MyAppVersion (RankYoinker.iss)
 # synchron halten - bei jedem Release alle drei zusammen hochzaehlen.
-APP_VERSION = "2.9.3"
+APP_VERSION = "2.9.4-dev1"
 HEARTBEAT_URL = "https://rankyoinker.de/api/heartbeat"
 HEARTBEAT_INTERVAL = 60
 _CLIENT_ID_PATH = os.path.join(DATA_DIR, ".rankyoinker_client_id")
@@ -14332,6 +14332,8 @@ def _chat_dbg_add(kind, raw):
         t = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
         t = re.sub(r"<p>([^<]*)</p>", lambda m: m.group(0) if re.fullmatch(r"\[\d+\]", m.group(1))
                    else "<p>[%d]</p>" % len(m.group(1)), t)
+        t = re.sub(r"<pd>([^<]*)</pd>", lambda m: m.group(0) if re.fullmatch(r"\[\d+\]", m.group(1))
+                   else "<pd>[%d]</pd>" % len(m.group(1)), t)      # Base64 mit Party-ID, bisher ungeschwaerzt
         t = re.sub(r"<status>([^<]*)</status>", lambda m: "<status>[%d]</status>" % len(m.group(1)), t)
         t = _RE_UUID.sub("<id>", t)
         t = re.sub(r"(['\"])[^'\"@<>]{1,80}@", r"\1x@", t)     # uebrige JID-Namen
@@ -15211,6 +15213,7 @@ class _ChatConn:
                         self.down.feed(data)
                         self._watch_down(data)
                         try:
+                            self.fx.echo(data)
                             self.fx.incoming(data, self.own)
                         except Exception as e:
                             report_error("chatfx", e)
@@ -15691,6 +15694,9 @@ def chat_launch(game, restart=False):
 # (;rank, ;session, ;8ball) gehen als neue Nachricht raus, ;help kommt als DM vom Kontakt "RankYoinker".
 # Standard: nur eigene Befehle; "team" = auch Mitspieler im Team-/Party-Chat (nie Gegner im All-Chat).
 CHATFX_GAP = 0.3            # Mindestabstand zweier Sendungen je Verbindung (Riot verwirft zu schnelle)
+CHATFX_ACK_MAX = 1.5        # so lange auf das Echo des vorigen Bildes warten (sonst koennen sich Bilder ueberholen)
+CHATFX_ACK_LAG = 7.0        # ... und so lange, sobald die Verbindung nachweislich Echos liefert (Riot haengt mal 4-6 s)
+CHATFX_GAP_BLIND = 0.6      # Mindestabstand, wenn der Server gar kein Echo schickt
 CHATFX_JOB_GAP = 0.8        # Pause zwischen zwei Animationen
 CHATFX_QUEUE = 3            # so viele Befehle duerfen warten ...
 CHATFX_MAX_WAIT = 25.0      # ... hoechstens so lange, sonst verworfen
@@ -15814,6 +15820,11 @@ class _ChatFx:
         self.cool = {}              # Mitspieler -> letzter Befehl
         self.cool_any = 0.0
         self.carry = b""            # angefangene eingehende <message> (Mitspieler-Befehle)
+        self.wait = None            # (id, Text, gesendet um): Bild, dessen Echo vom Server noch fehlt
+        self.ecarry = b""           # angefangene eingehende <message> (Echo)
+        self.acked = False          # auf dieser Verbindung kam schon ein Echo
+        self.misses = 0             # Echos in Folge ausgeblieben (ab 2: nur noch nach Zeit senden)
+        self.acks = [0, 0, 0.0]     # laufende Animation: Echos, ausgeblieben, laengste Laufzeit (Diagnose)
 
     # ---- Befehle erkennen ----
     def outgoing(self, stanza):
@@ -15857,6 +15868,7 @@ class _ChatFx:
         self.jobs.append({"muc": muc, "id": a.get("id") or ("ry-fx-" + secrets.token_hex(6)), "steps": steps[1:],
                           "at": now, "label": name, "first_delay": delay, "first_at": now})
         self.last_send = now
+        self._sent(self.jobs[-1]["id"], first, now)
         _chatfx_played(name)
         return _RE_BODY.sub(lambda _m: b"<body>" + _xml_text(first).encode("utf-8") + b"</body>", stanza, count=1)
 
@@ -15945,6 +15957,55 @@ class _ChatFx:
             _chatfx_played(name)
 
     # ---- senden ----
+    def _sent(self, mid, text, now):
+        self.wait = (mid, text, now)
+        self.ecarry = b""
+
+    def echo(self, data):
+        """Eigenes Bild vom Server zurueck = verarbeitet, erst dann darf das naechste raus. Ohne das kamen Bilder bei
+        kurzem Haenger gebuendelt an und ein aelteres ueberschrieb ein neueres."""
+        if self.wait is None:
+            return
+        buf = self.ecarry + data
+        pos = 0
+        while self.wait is not None:
+            i = buf.find(b"<message", pos)
+            if i < 0:
+                self.ecarry = buf[-8:]         # "<mess" am Ende des Lesepakets
+                return
+            end = _stanza_end(buf[i:], b"message")
+            if end is None:
+                self.ecarry = buf[i:] if len(buf) - i < 65536 else b""
+                return
+            if end < 0:
+                pos = i + 8
+                continue
+            self._echo_one(buf[i:i + end])
+            pos = i + end
+        self.ecarry = b""
+
+    def _echo_one(self, st):
+        head_end = _start_tag_end(st)
+        m = _RE_BODY.search(st)
+        if head_end is None or not m:
+            return
+        mid, text, at = self.wait
+        if _fx_attrs(st[:head_end]).get("id") != mid or _xml_untext(m.group(1).decode("utf-8", "replace")) != text:
+            return
+        self.wait = None
+        self.acked = True
+        self.misses = 0
+        self.acks[0] += 1
+        self.acks[2] = max(self.acks[2], time.time() - at)
+
+    def _gate(self, now):
+        """Fruehester Zeitpunkt der naechsten Sendung."""
+        blind = self.misses >= 2
+        t = max(self.next_at, self.last_send + (CHATFX_GAP_BLIND if blind else CHATFX_GAP))
+        if self.wait is not None and not blind:
+            t = max(t, self.wait[2] + (CHATFX_ACK_LAG if self.acked else CHATFX_ACK_MAX))
+        return t
+
     def due(self, now):
         """Sekunden bis zur naechsten faelligen Sendung (None = nichts zu tun)."""
         if self.ready:
@@ -15952,12 +16013,16 @@ class _ChatFx:
             del self.ready[:len(self.ready)]
         if not (self.cur or self.jobs):
             return None
-        return max(0.0, max(self.next_at, self.last_send + CHATFX_GAP) - now)
+        return max(0.0, self._gate(now) - now)
 
     def tick(self, now):
         """Naechste Stanza fuer den Server oder None. Nur an einer Stanza-Grenze aufrufen."""
-        if self.due(now) is None or now < max(self.next_at, self.last_send + CHATFX_GAP):
+        if self.due(now) is None or now < self._gate(now):
             return None
+        if self.wait is not None:
+            self.misses += 1                   # kein Echo -> trotzdem weiter
+            self.acks[1] += 1
+            self.wait = None
         if self.cur is None:
             while self.jobs and now - self.jobs[0]["at"] > CHATFX_MAX_WAIT:
                 self.jobs.pop(0)               # zu lange gewartet -> verwerfen statt verspaetet spielen
@@ -15981,6 +16046,10 @@ class _ChatFx:
         else:
             self.cur = None
             self.next_at = now + CHATFX_JOB_GAP
+            _chat_dbg_add("fx", "%s: Echos %d, ausgeblieben %d, laengstes %d ms"
+                          % (job["label"], self.acks[0], self.acks[1], self.acks[2] * 1000))
+            self.acks = [0, 0, 0.0]
+        self._sent(job["id"], text, now)
         return _fx_stanza(job["muc"], job["id"], text)
 
 
